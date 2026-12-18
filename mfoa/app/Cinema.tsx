@@ -1,0 +1,235 @@
+"use client";
+import {useEffect, useRef, useState, type ReactNode} from "react";
+import {CalendarDays, MapPin, Ticket, LayoutGrid, List, X, Clock3, Search, Minus, Plus, Phone, Download, Menu, CalendarRange, Check, RotateCw, ChevronLeft, Clapperboard, FileImage} from "lucide-react";
+import {venues,validCity,type City,type Calendars,calendarDays,weekday,showDate,dayNumber,longDate,rangeText,posterFor,rates,price,notes,format,calculate,categories,start,type Film,type Mode,type Ticket as Receipt,type Show} from "@/lib/programme";
+
+import Week, {FilmDetails,CityChoice} from "./Week";
+import {sealBuyer} from "@/lib/receipt";
+import {mobileNumber} from "@/lib/mobile-money";
+import {MobileMoney,PaymentWallet} from "./MobileMoney";
+import {Logo,Welcome} from "./Brand";
+
+const showTime=(s:Show)=>s.time.replace(":","h");
+const dateTime=(s:Show)=>longDate(showDate(s))+" à "+showTime(s);
+const places=(n:number)=>n+" billet"+(n>1?"s":"");
+const statusText={demo:"Billet de démonstration",paid:"Paiement confirmé",test:"Billet de test",failed:"Paiement échoué",pending:"En attente de paiement"};
+type Panel="fiche"|"tarifs"|"infos"|"choix"|"paiement"|"billets"|"recu"|"affiche";
+function Modal({children,close,big=false}:{children:ReactNode,close:()=>void,big?:boolean}){
+  const ref=useRef<HTMLDialogElement>(null);
+  useEffect(()=>{
+    const el=ref.current!;
+    el.showModal();
+    const old=document.body.style.overflow;
+    document.body.style.overflow="hidden";
+    return ()=>{el.close();document.body.style.overflow=old};
+  },[]);
+  return <dialog ref={ref} className={big?"large":""} onCancel={e=>{e.preventDefault();close()}} aria-labelledby="dialog-title" onClick={e=>{if(e.target===ref.current) close()}}>
+    <div className="inner"><button className="close iconbtn" aria-label="Fermer" onClick={close}><X/></button>{children}</div>
+  </dialog>
+}
+function deviceKey(){
+  let key=localStorage.getItem("mfoa-key");
+  if(!key){key=Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,"0")).join("");localStorage.setItem("mfoa-key",key)}
+  return key;
+}
+async function request(query="",body?:unknown){
+  const key=deviceKey();
+  const res=await fetch("/api/billets"+query,{cache:"no-store",method:body?"POST":"GET",headers:{"Content-Type":"application/json","X-Cinema-Key":key},body:body?JSON.stringify(body):undefined});
+  const data=await res.json().catch(()=>null) as {mode:Mode,ticket:Receipt,tickets:Receipt[],url?:string,error?:string}|null;
+  if(!res.ok||!data) throw new Error(data?.error||"La billetterie est temporairement indisponible.");
+  return data;
+}
+function Summary({film,show,city}:{film:Pick<Film,"id"|"title"|"poster">,show:Show,city:City}){
+  return <div className="summary">
+    <img alt="" src={posterFor(film)}/>
+    <div><strong>{film.title}</strong>
+      <p>{dateTime(show)+" · "+show.version}</p>
+      <small>{venues[city].name+" · "+venues[city].city}</small>
+    </div>
+  </div>
+}
+export default function Cinema({programmeActive=false,calendars}:{programmeActive?:boolean,calendars:Calendars}){
+  const [city,setCity]=useState<City>("bz");
+  const venue=venues[city];
+  const calendar=calendars[city];
+  const days=calendarDays(calendar);
+  const films=calendar.films.filter(f=>f.shows.length);
+  const phoneLink="tel:+242"+venue.phone.replaceAll(" ","");
+  function changeCity(next:City){
+    setCity(next);
+    setDay(0);
+    setTerm("");
+    setMenu(false);
+    try{localStorage.setItem("mfoa-city",next)}catch{}
+  }
+  useEffect(()=>{
+    try{
+      const saved=new URLSearchParams(location.search).get("ville")??localStorage.getItem("mfoa-city");
+      if(validCity(saved))setCity(saved);
+    }catch{}
+  },[]);
+  const [day,setDay]=useState(0),[list,setList]=useState(false),[search,setSearch]=useState(false),[term,setTerm]=useState("");
+  const [panel,setPanel]=useState<Panel|null>(null),[menu,setMenu]=useState(false);
+  const [film,setFilm]=useState<Film>(films[0]??{id:"",title:"",genre:"",duration:"",tag:"",shows:[]}),[index,setIndex]=useState(0),[qty,setQty]=useState<number[]>([]);
+  const [mode,setMode]=useState<Mode>("demo"),[busy,setBusy]=useState(false),[err,setErr]=useState("");
+  const [tickets,setTickets]=useState<Receipt[]>([]),[receipt,setReceipt]=useState<Receipt|null>(null);
+  const [phone,setPhone]=useState(""),[buyerName,setBuyerName]=useState("");
+  const wallet=mobileNumber(phone);
+  const purchaseId=useRef("");
+  const quote=calculate({city,film:film.id,show:index,qty},films);
+  const total=qty.reduce((n,x)=>n+x,0);
+  const selected=film.shows[index];
+  const expired=(s:Show)=>mode==="live"&&start(s)<=Date.now();
+  const filtered=(f:Film)=>f.shows.filter(s=>!day||s.day===day);
+  const plain=(str:string)=>str.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+  const visible=films.filter(f=>filtered(f).length&&plain(f.title).includes(plain(term.trim())));
+  const open=(p:Panel|null)=>{if(!busy){if(!p){setPhone("");setBuyerName("")}setPanel(p);setMenu(false);setErr("")}};
+  const failure=(e:unknown)=>setErr(e instanceof Error?e.message:"Connexion impossible. Veuillez réessayer.");
+  function choose(f:Film,s?:Show){
+    setPhone("");setBuyerName("");
+    setFilm(f);
+    setIndex(f.shows.indexOf(s||filtered(f).find(x=>!expired(x))||filtered(f)[0]));
+    setQty(price.map((_,i)=>i===categories(f)[0]?1:0));
+    open("fiche");
+  }
+  async function loadTickets(id?:string){
+    setMenu(false);setErr("");setBusy(true);setPanel("billets");
+    try{
+      const result=await request(id?"?id="+encodeURIComponent(id):"");
+      setMode(result.mode);
+      if(id){setReceipt(result.ticket);setPanel("recu")}else setTickets(result.tickets);
+    }catch(e){failure(e)}finally{setBusy(false)}
+  }
+  useEffect(()=>{
+    const id=new URLSearchParams(location.search).get("billet");
+    if(id){history.replaceState(null,"",location.pathname);void loadTickets(id)}
+    else fetch("/api/billets",{cache:"no-store"}).then(r=>r.json() as Promise<{mode:Mode}>).then(data=>setMode(data.mode||"demo")).catch(()=>{});
+  },[]);
+  async function checkout(){
+    if(busy||!quote||!wallet.msisdn) return;
+    setBusy(true);setErr("");
+    try{
+      const buyerData=await sealBuyer({name:buyerName.trim().replace(/\s+/g," "),phone:wallet.formatted},deviceKey(),purchaseId.current);
+      const result=await request("",{city,revision:calendar.revision,buyerData,film:film.id,show:index,qty,mode,id:purchaseId.current,expectedTotal:quote.total,...(mode==="demo"?{network:wallet.network}:{phoneNumber:wallet.msisdn})});
+      if(result.url){window.location.assign(result.url);return}
+      setPhone("");setBuyerName("");setReceipt(result.ticket);setPanel("recu");
+    }catch(e){failure(e)}finally{setBusy(false)}
+  }
+  async function download(ticket:Receipt){
+    setBusy(true);setErr("");
+    try{
+      const {downloadTicket}=await import("./ticket-pdf");
+      await downloadTicket(ticket,deviceKey());
+    }catch{
+      setErr("Téléchargement impossible. Réessayez depuis « Mes billets ».");
+    }finally{setBusy(false)}
+  }
+  const change=(i:number,n:number)=>setQty(qty.map((q,j)=>j===i?q+n:q));
+  const nav=<>
+    <a href="/" className={!programmeActive?"active":""} aria-current={!programmeActive?"page":undefined} onClick={()=>setMenu(false)}>Accueil</a>
+    <a href="/programme" className={programmeActive?"active":""} aria-current={programmeActive?"page":undefined} onClick={()=>setMenu(false)}>Programme</a>
+    <button onClick={()=>open("infos")}>Infos</button>
+  </>;
+  return <>
+    <header id="accueil"><div className="wrap top">
+      <Logo/><nav>{nav}</nav>
+      <div className="actions">{programmeActive?<a className="location" href={phoneLink}><Phone/>{venue.phone}</a>:<div className="header-city"><CityChoice city={city} changeCity={changeCity}/></div>}
+        <button className="primary wallet" onClick={()=>loadTickets()}><Ticket/>Mes billets</button>
+        <button className="mobile iconbtn" aria-label="Menu" aria-expanded={menu} onClick={()=>setMenu(!menu)}>{menu?<X/>:<Menu/>}</button>
+      </div>
+    </div>{menu&&<div className="dropdown">{nav}{!programmeActive&&<CityChoice city={city} changeCity={changeCity}/>}</div>}</header>
+    <main>
+      {programmeActive?<Week calendar={calendar} showFilm={choose} expired={expired} city={city} changeCity={changeCity}/>:<>
+      <Welcome/>
+      <section className="wrap schedule" id="programme">
+        <div className="heading">
+          <h1>À l’affiche</h1>
+          <a className="range" href="/programme"><CalendarDays/>{rangeText(calendar)}</a>
+        </div>
+        <div className="tools">
+          <div className="dates" aria-label="Filtrer par jour">
+            <button aria-pressed={!day} onClick={()=>setDay(0)}>Toute la semaine</button>
+            {days.map(d=><button key={d} aria-pressed={day===dayNumber(d)} onClick={e=>{setDay(dayNumber(d));e.currentTarget.scrollIntoView({block:"nearest",inline:"nearest"})}}>{weekday(d).slice(0,3)}. {dayNumber(d)}</button>)}
+          </div>
+          <div className="views"><button className="iconbtn searchbtn" aria-expanded={search} aria-label="Rechercher un film" onClick={()=>{setSearch(!search);setTerm("")}}>{search?<X/>:<Search/>}</button>
+            <div className="toggle"><button aria-label="Vue grille" aria-pressed={!list} onClick={()=>setList(false)}><LayoutGrid/></button><button aria-label="Vue liste" aria-pressed={list} onClick={()=>setList(true)}><List/></button></div>
+          </div>
+        </div>
+        {search&&<div className="search"><Search/><input autoFocus type="search" value={term} onChange={e=>setTerm(e.target.value)} aria-label="Titre du film" placeholder="Rechercher un film…" onKeyDown={e=>{if(e.key==="Escape"){setSearch(false);setTerm("")}}}/></div>}
+        <div className={"films "+(list?"list":"")}>
+          {visible.map((f,i)=><article key={f.id}>
+            <button className="poster" onClick={()=>choose(f)} aria-label={"Fiche du film "+f.title}>
+              <img src={posterFor(f)} loading={i<4?"eager":"lazy"} alt={f.title}/>
+              {f.tag&&<span className={f.tag==="Première"?"badge":"badge new"}>{f.tag}</span>}
+            </button>
+            <div className="detail">
+              <h2><button onClick={()=>choose(f)}>{f.title}</button></h2>
+              <p className="meta"><Clock3/>{f.duration}<b>·</b>{f.genre}</p>
+              {(day>0||list)?<div className="times">{filtered(f).map(s=><button key={s.day+s.time} disabled={expired(s)} onClick={()=>choose(f,s)}>{!day&&weekday(showDate(s)).slice(0,3)+". "+s.day+" · "}{showTime(s)} <small>{s.version}</small></button>)}</div>:
+              <button className="book" onClick={()=>choose(f)}><Ticket/>Voir les séances</button>}
+            </div>
+          </article>)}
+        </div>
+        {!films.length?<div className="empty"><Clapperboard/><p>Le prochain programme de {venue.city} sera bientôt disponible.</p></div>:!visible.length&&<div className="empty"><Clapperboard/><p>Aucun film ne correspond à cette recherche.</p><button className="outline" onClick={()=>{setTerm("");setDay(0)}}>Voir tous les films</button></div>}
+      </section>
+      </>}
+    </main>
+    <footer><div className="wrap"><span>{venue.name} · {venue.city}</span><a href="/programme"><CalendarDays/>Programme de la semaine</a><a href={phoneLink}><Phone/>{venue.phone}</a></div></footer>
+    {panel&&<Modal key={panel} close={()=>open(null)} big={panel==="affiche"}>
+      {panel==="tarifs"&&<><h2 id="dialog-title">Tarifs cinéma</h2>{rates.map((r,i)=><div className="row" key={r}><span>{r}<small>{notes[i]}</small></span><strong>{format(price[i])}</strong></div>)}<p className="muted">Le tarif Première s’applique à toutes les places des séances signalées « Première ».</p></>}
+      {panel==="infos"&&<><h2 id="dialog-title">Infos pratiques</h2><div className="info"><MapPin/><div><strong>{venue.name}</strong><p>{venue.city}, République du Congo</p></div></div>
+        <a className="info" href={phoneLink}><Phone/><div><strong>{venue.phone}</strong><p>Appeler le cinéma de {venue.city}</p></div></a>
+        <div className="info"><CalendarRange/><div><strong>{rangeText(calendar)}</strong><p>Horaires de {venue.city} (UTC+1). VF indique une version française et VOSTFR une version originale sous-titrée en français.</p></div></div>
+        <button className="outline full" onClick={()=>open("tarifs")}><Ticket/>Tarifs</button>
+        {calendar.revision===0&&<button className="back" onClick={()=>open("affiche")}><FileImage/>Voir le programme original</button>}</>}
+      {panel==="affiche"&&<><h2 id="dialog-title">Programme de la semaine</h2><a href="/programme.jpeg" target="_blank" rel="noreferrer"><img className="original" src="/programme.jpeg" alt="Programme complet du 15 au 20 décembre. Ouvrir en pleine taille."/></a></>}
+      {panel==="fiche"&&<FilmDetails city={city} film={film} index={index} select={setIndex} expired={expired} book={()=>open("choix")}/>}
+      {panel==="choix"&&<><h2 id="dialog-title">Mes places</h2><Summary film={film} show={selected} city={city}/><button className="film-link" onClick={()=>open("fiche")}>Modifier la séance</button>
+        {categories(film).map(i=><div key={i} className="row"><span>{rates[i]}<small>{format(price[i])}{i===1?" · 3 à 11 ans":i===2?" · Sur justificatif":""}</small></span>
+          <div className="stepper"><button aria-label={"Retirer "+rates[i]} disabled={!qty[i]} onClick={()=>change(i,-1)}><Minus/></button>{qty[i]}<button aria-label={"Ajouter "+rates[i]} disabled={total>=10} onClick={()=>change(i,1)}><Plus/></button></div>
+        </div>)}
+        <form onSubmit={e=>{
+          e.preventDefault();
+          if(!quote||expired(selected)||!wallet.msisdn)return;
+          purchaseId.current=crypto.randomUUID();
+          open("paiement");
+        }}>
+        <div className="buyer-field">
+          <label htmlFor="buyer-name">Nom de l’acheteur <span>(facultatif)</span></label>
+          <div className="wallet-input"><input id="buyer-name" autoComplete={mode==="demo"?"off":"name"} maxLength={64} placeholder="Prénom et nom" value={buyerName} onChange={e=>setBuyerName(e.target.value)}/></div>
+        </div>
+        <MobileMoney value={phone} change={setPhone} demo={mode==="demo"}/>
+        <div className="sum"><span>Hors frais · {places(total)}</span><strong>{format(quote?.booking.charges.subtotal||0)}</strong></div>
+        <button type="submit" className="primary full" disabled={!quote||expired(selected)||!wallet.msisdn}>{expired(selected)?"Séance terminée":"Continuer vers le paiement"}</button>
+        </form>
+      </>}
+      {panel==="paiement"&&quote&&<><h2 id="dialog-title">Récapitulatif</h2><Summary film={film} show={selected} city={city}/>
+        <div className="recap">
+          {buyerName.trim()&&<div className="line buyer-line"><span>Acheteur</span><strong>{buyerName.trim()}</strong></div>}
+          <PaymentWallet value={phone}/>
+          {qty.map((n,i)=>n>0&&<div key={i} className="line"><span>{n} × {rates[i]}</span><strong>{format(price[i]*n)}</strong></div>)}
+          {qty.filter(Boolean).length>1&&<div className="line"><span>Sous-total</span><strong>{format(quote.booking.charges.subtotal)}</strong></div>}
+          <div className="line"><span>Frais</span><strong>{format(quote.booking.charges.fees)}</strong></div>
+          <div className="sum"><span>Total à payer</span><strong>{format(quote.total)}</strong></div>
+        </div>
+        <p className="muted">{mode==="demo"?"Simulation sans débit ni accès à la salle. ":mode==="sandbox"?"Paiement de test sans accès à la salle. ":""}Toute personne qui scanne le QR code du reçu pourra lire votre {buyerName.trim()?"nom et votre ":""}numéro.</p>
+        <button className="primary full" disabled={busy} onClick={checkout}>{busy?"Traitement…":mode==="demo"?"Simuler le paiement":"Payer "+format(quote.total)}</button>
+        <button className="back" disabled={busy} onClick={()=>open("choix")}><ChevronLeft/>Modifier ma sélection</button></>}
+      {panel==="billets"&&<><h2 id="dialog-title">Mes billets</h2>{busy?<p>Chargement…</p>:!tickets.length&&!err?<div className="empty"><Ticket/><p>Vous n’avez pas encore de billet sur cet appareil.</p><a className="primary" href="#programme" onClick={()=>open(null)}>Choisir un film</a></div>:tickets.map(t=><button className="row history" key={t.id} onClick={()=>loadTickets(t.id)}><span>{t.booking.title}<small>{venues[t.booking.city??"bz"].city} · {dateTime(t.booking.show)}</small><small>{statusText[t.status]}</small></span><strong>{format(t.total)}</strong></button>)}</>}
+      {panel==="recu"&&receipt&&<>
+        {receipt.status==="pending"||receipt.status==="failed"?<>
+          <h2 id="dialog-title">{statusText[receipt.status]}</h2>
+          <Summary film={{id:receipt.booking.poster,poster:receipt.booking.posterUrl,title:receipt.booking.title}} show={receipt.booking.show} city={receipt.booking.city??"bz"}/>
+          <div className="sum"><span>Montant</span><strong>{format(receipt.total)}</strong></div>
+          {receipt.status==="pending"&&<button className="primary full" onClick={()=>loadTickets(receipt.id)}><RotateCw/>Vérifier le paiement</button>}
+        </>:<div className="receipt-success">
+          <div className="receipt-check"><Check aria-hidden="true"/></div>
+          <h2 id="dialog-title">{receipt.status==="paid"?"Paiement réussi":"Paiement simulé avec succès"}</h2>
+          <button className="primary full" disabled={busy} onClick={()=>download(receipt)}><Download/>{busy?"Préparation du PDF…":"Télécharger mon reçu PDF"}</button>
+        </div>}
+        <button className="back" disabled={busy} onClick={()=>loadTickets()}>Tous mes billets</button>
+      </>}
+      {err&&<p role="alert" className="notice">{err}</p>}
+    </Modal>}
+  </>
+}

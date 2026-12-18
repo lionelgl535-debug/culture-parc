@@ -1,0 +1,32 @@
+.mobile-money{margin:19px 0 0;padding-bottom:19px;border-bottom:1px solid var(--line)}
+.mobile-money>label{font-size:1rem;font-weight:700;display:block;margin-bottom:9px}
+.wallet-input{display:flex;align-items:center;position:relative}
+.wallet-input input{display:block;width:100%;min-width:0;padding:0 42px 0 15px;min-height:48px;background:#202024;border:1px solid #4a4a52;border-radius:10px;letter-spacing:.04em;font-variant-numeric:tabular-nums;font-size:1.0625rem}
+.wallet-input input::placeholder{color:#98989f}
+.wallet-input input:focus{outline:2px solid var(--gold);outline-offset:1px}
+.wallet-input svg{position:absolute;right:15px;color:var(--gold);pointer-events:none}
+.wallet-input[data-error=true] input{border-color:#ff8c87}
+.wallet-input[data-error=true]+.wallet-hint{color:#ffa7a1}
+.wallet-hint{font-size:.875rem;color:var(--sub);line-height:1.4;margin:8px 0 12px}
+.networks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.network-card{display:flex;align-items:center;gap:10px;background:#202024;border:1px solid #43434b;border-radius:10px;min-height:72px;padding:12px 10px;cursor:text;position:relative}
+.network-card strong,.network-card small{display:block;line-height:1.3}
+.network-card strong{font-size:.9375rem;font-weight:750;white-space:nowrap}
+.network-card small{font-size:.8125rem;color:var(--sub);margin-top:4px}
+.wallet-icon{display:block;box-sizing:border-box;width:38px;height:38px;flex:none;overflow:hidden;border-radius:6px;background:white}
+.network-tick{margin-left:auto;width:17px;height:17px;display:flex;align-items:center;justify-content:center;border-radius:50%;border:1px solid #86868f;flex:none}
+.network-tick .lucide{width:13px;height:13px;stroke-width:3;color:#1b1306}
+.network-card[data-selected=true]{background:#2b2417;border-color:var(--gold);box-shadow:inset 0 0 0 .5px var(--gold)}
+.network-card[data-selected=true] .network-tick{background:var(--gold);border-color:var(--gold)}
+@media(max-width:510px){
+  .networks{gap:8px}
+  .network-card{flex-direction:column;gap:7px;align-items:flex-start;padding:10px}
+  .network-tick{position:absolute;right:10px;top:14px}
+  .network-card strong{font-size:.875rem}
+  .network-card small{font-size:.8125rem;margin-top:2px}
+  .network-card .wallet-icon{width:32px;height:32px}
+}
+@media(max-width:360px){
+  .network-card{padding:8px 6px}
+  .network-card small{font-size:.75rem}
+}

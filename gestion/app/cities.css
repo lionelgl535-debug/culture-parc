@@ -1,0 +1,13 @@
+.week{padding-block:26px 48px;max-width:1190px}
+.city-choice{position:relative;display:inline-flex;align-items:center;flex:none}
+.city-choice select{appearance:none;-webkit-appearance:none;color:#fff;background:#1c1c20;border:1px solid #414147;border-radius:11px;min-height:44px;font:inherit;font-weight:650;padding:0 42px 0 43px;cursor:pointer;min-width:189px;transition:border-color .18s}
+.city-choice select:hover,.city-choice select:focus-visible{border-color:var(--gold)}
+.city-choice select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.city-choice svg{position:absolute;pointer-events:none}
+.city-choice svg:first-child{color:var(--gold);left:14px;width:19px}
+.city-choice svg:last-child{right:13px;width:17px}
+.header-city .city-choice select{background:transparent;border-color:transparent;padding:0 26px 0 29px;min-width:0;font-size:.96875rem}
+.header-city .city-choice svg:first-child{left:0}
+.header-city .city-choice svg:last-child{right:0}
+.dropdown .city-choice{margin:12px 0 6px}
+.session-heading{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}

@@ -1,0 +1,48 @@
+# Culture Parc Mfoa — Billetterie
+
+Le site reprend le programme fourni pour Brazzaville et Pointe-Noire du 15 au 20 décembre 2026. Les tarifs et le programme initial se trouvent dans `lib/programme.ts`. Le programme publié depuis le tableau de bord est enregistré dans D1. Les images d’origine sont dans `public/` et les sources des affiches dans `public/posters/sources.txt`.
+
+## Tableau de bord
+
+La gestion est hébergée sur [un site privé séparé](https://culture-parc-gestion.lilac-basil-2353.chatgpt.site). La billetterie ne sert aucune page d’administration. Les routes de lecture des ventes et des calendriers, de publication et de dépôt d’affiches vérifient une signature HMAC horodatée. La clé CINEMA_LINK_SECRET est configurée comme secret serveur sur les deux sites. Les commandes, affiches et programmes restent dans les stockages D1 et R2 de cette billetterie.
+
+Sélectionner une ville, puis cliquer sur « Ajouter un film » ou sur une fiche existante. Le navigateur adapte les affiches avant l’envoi au stockage R2. Les heures et les minutes se choisissent séparément de 00 h 00 à 23 h 59. Une case vide crée une séance, un horaire ouvre sa fiche. Le bouton « Ajouter une séance » permet aussi d’en ajouter plusieurs le même jour. Une fiche sans séance reste disponible dans le tableau de bord.
+
+Cliquer sur la période pour choisir de 1 à 7 jours. Les séances suivent la nouvelle date de début. Une période plus courte qui supprimerait des séances est refusée. Les modifications sont locales à la page jusqu’au clic sur « Publier le programme ». Chaque ville a une période publiée indépendante. La publication remplace le calendrier actif de cette ville. Si une autre fenêtre a déjà publié, recharger avant de modifier à nouveau. Les achats conservent le film, la date et le tarif d’origine.
+
+## Paiement
+
+Par défaut, le site simule les achats. Aucune opération bancaire et aucun appel au prestataire n’ont lieu dans ce mode. Les billets d’essai portent la mention « Non valable à l’entrée ». Le bouton « Mes billets » retrouve les commandes grâce à une clé aléatoire conservée dans le navigateur utilisé pour la réservation. Effacer les données du navigateur retire cet accès.
+
+Les commandes sont conservées en D1. Le navigateur transmet la séance et les quantités. Le serveur détermine le montant en XAF. Il autorise uniquement les catégories prévues pour chaque film. La limite est fixée à dix entrées par commande.
+
+### Frais et tickets
+
+Le forfait s’applique une fois par commande. Les frais représentent 3,5 % du sous-total, arrondis au franc le plus proche (un demi-franc est arrondi vers le haut), plus 50 FCFA jusqu’à 10 000 FCFA inclus ou 100 FCFA au-delà. Le serveur recalcule le tarif, vérifie le total présenté au client et transmet le total frais compris au prestataire. Les commandes déjà enregistrées gardent leur montant d’origine.
+
+Après confirmation ou simulation, le bouton « Télécharger mon reçu PDF » génère le fichier dans le navigateur. Il est aussi disponible en ouvrant la commande dans « Mes billets ». Le reçu d’essai indique le total de la simulation et précise qu’aucun débit n’a eu lieu.
+
+Le QR code affiche en clair le nom facultatif, le numéro de téléphone, l’opérateur, la date et l’heure de création de la commande à Brazzaville ainsi que les détails de la séance et du paiement. Le client en est informé avant confirmation. Les anciennes commandes gardent uniquement les informations disponibles à la date d’achat. Pour le contrôle à l’entrée, le cinéma doit vérifier le statut et l’utilisation du billet dans son système.
+
+### Activation par le cinéma
+
+1. Valider le programme, les catégories et les droits d’utilisation des visuels. Le tarif Première est exclusif. Les lunettes 3D sont indiquées pour information car aucune séance n’est annoncée en 3D. Aucune place numérotée ni jauge de salle n’est configurée. Prévoir un contrôle de capacité et un contrôle des entrées avant la vente publique.
+2. Activer la collecte en XAF pour la République du Congo (COG) auprès de pawaPay. Configurer le secret serveur `PAWAPAY_TOKEN` avec un jeton de test et la variable `PAWAPAY_MODE` avec la valeur `sandbox`. Garder le jeton hors du dépôt et du navigateur.
+3. Tester sur le domaine définitif le retour du prestataire, une réussite, une annulation et un refus. La [page de paiement hébergée](https://docs.pawapay.io/v2/api-reference/payment-page/deposit-via-payment-page) reçoit le numéro avec l’indicatif 242. Le formulaire détecte MTN MoMo (06) ou Airtel Money (05 et 04) à partir des premiers chiffres. En démonstration, le site transmet le numéro uniquement sous forme chiffrée. En mode test prestataire ou en production, le serveur valide son format avant transmission à pawaPay. Pour permettre le téléchargement ultérieur, le navigateur chiffre les coordonnées dans la commande avec AES-GCM en utilisant la clé d’accès de cet appareil et l’identifiant de la commande comme donnée associée. Le reçu téléchargé affiche le numéro complet. Le site ne demande jamais de code PIN. Le serveur [vérifie le dépôt](https://docs.pawapay.io/v2/api-reference/deposits/check-deposit-status) au retour et à chaque ouverture d’une commande en attente. Un retour seul ne confirme jamais un débit. Si le retour est interrompu, rouvrir la commande dans « Mes billets » avant de payer à nouveau.
+4. Après validation, remplacer le secret par un jeton de production et activer `PAWAPAY_MODE=live`. Les séances commencées sont bloquées dans ce mode. L’ouverture au public est une opération distincte. Les ventes réelles exigent des séances à venir.
+
+## Développement
+
+Avec Node 24 et npm, exécuter `npm ci`, puis `npm run build`. Appliquer une seule fois chaque migration de `drizzle/` dans l’ordre avec la commande suivante en précisant le fichier SQL.
+
+    node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/NOM.sql
+
+Lancer `npm run dev` pour l’aperçu. Utiliser `node --test tests/programme.test.mjs` pour contrôler les horaires et le calcul des prix.
+
+## Programme interactif
+
+La page `/programme` utilise les mêmes séances et les mêmes tarifs que l’accueil et le serveur de réservation. Les affiches et horaires ouvrent la fiche du film. Le bouton « Acheter mon ticket » donne accès aux quantités, au récapitulatif puis au paiement. Les fiches utilisent les affiches de `public/posters`. Le tableau utilise les neuf bandeaux restaurés à partir de la capture fournie, dans `public/bandeaux`. Les durées et genres sont affichés en texte.
+
+Le programme BZ & PN a 19 séances communes aux deux villes. Les horaires de départ sont utilisés jusqu’à la première publication pour chaque ville. Les numéros de téléphone proviennent de l’affiche fournie, et le nom du cinéma à Pointe-Noire de [la fiche IciCiné](https://icicine.com/en/cinema/congo/culture-parc-ndjindji). Les billets antérieurs au sélecteur restent rattachés à Brazzaville.
+
+Les résumés ont été rédigés à partir des fiches de [Disney](https://www.disney.fr/films/avengers-doomsday), [Dune](https://www.dunemovie.com/synopsis/), [Répertoire des films classés du Québec pour Le Chat chapeauté](https://repertoire.cinema.mcc.gouv.qc.ca/film/le-chat-chapeaute-446045/), [Wildwood](https://www.allocine.fr/film/fichefilm_gen_cfilm%3D296439.html), [Sony Pictures](https://www.sonypictures.com/movies/spidermanbrandnewday), [Universal Pictures](https://www.universalpictures.co.uk/movies/violent-night-2/synopsis/), [IciCiné](https://icicine.com/movies/la-go-de-yopougon), [Festival de Cannes](https://www.festival-cannes.com/f/congo-boy/) et [Hunger Games](https://www.hungergameslefilm.com/synopsis/). Les durées, catégories, versions et horaires restent ceux du programme fourni.

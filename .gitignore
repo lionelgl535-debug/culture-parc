@@ -1,0 +1,11 @@
+.DS_Store
+.env*
+.dev.vars*
+*.pem
+*.key
+*.sqlite*
+*.db
+node_modules/
+.sites-runtime/
+.wrangler/
+outputs/
