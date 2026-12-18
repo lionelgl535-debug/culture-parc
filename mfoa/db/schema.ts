@@ -32,3 +32,16 @@ export const walletAttempts = sqliteTable("wallet_attempts", {
   since: integer("since").notNull(),
   attempts: integer("attempts").notNull(),
 }, t => [index("wallet_attempts_since").on(t.since)]);
+
+// The address and code are never stored in clear text.
+export const mailChallenges = sqliteTable("mail_challenges",{
+  account:text("account").primaryKey(),
+  nonce:text("nonce").notNull(),
+  digest:text("digest").notNull(),
+  expires:integer("expires").notNull(),
+  tries:integer("tries").notNull(),
+},t=>[index("mail_expiry").on(t.expires)]);
+export const mailSettings = sqliteTable("mail_settings",{
+  id:integer("id").primaryKey(),
+  encrypted:text("encrypted").notNull(),
+});

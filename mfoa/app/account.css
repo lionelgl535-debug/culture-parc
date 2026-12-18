@@ -24,3 +24,5 @@
 @media(min-width:761px) and (max-width:990px){.top .actions{gap:8px}.top nav{gap:14px}.top{gap:12px}.top .wallet{padding-inline:12px}.top .logo{width:110px}.top .header-city .city-choice select{font-size:.87rem}}
 @media(min-width:761px) and (max-width:825px){.top .actions{gap:5px}.top .logo,.top .logo svg{width:96px}.top nav{font-size:.92rem;gap:10px}.top .wallet{font-size:.86rem;padding-inline:10px}}
 @media(max-width:380px){.top{gap:4px}.top .logo,.top .logo svg{width:90px}.top .actions{gap:2px}.top .wallet{padding-inline:9px;gap:5px}.history{flex-wrap:wrap}}
+.account-intro strong{color:var(--text);overflow-wrap:anywhere}
+.access-form #mail-code{font-size:1.6rem;letter-spacing:.38em;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
