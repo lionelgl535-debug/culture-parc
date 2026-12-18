@@ -49,7 +49,8 @@ async function callRelay(config:MailConfig,email:string,code:string,kind:"test"|
   if(res.status===302||res.status===303){
     const url=new URL(res.headers.get("Location")||"");
     if(url.origin!=="https://script.googleusercontent.com")throw Error("Déploiement Google privé");
-    res=await fetch(url,{redirect:"error",signal});
+    // Workers supports only "follow" and "manual". Never follow a second redirect.
+    res=await fetch(url,{method:"GET",redirect:"manual",signal});
   }
   const expected=(kind==="ready"?"ready:":"sent:")+nonce;
   if(!res.ok||await res.text()!==expected)throw Error("Envoi impossible");

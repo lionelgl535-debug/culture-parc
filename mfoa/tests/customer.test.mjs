@@ -42,9 +42,22 @@ const handle=runInNewContext(gmailScript(config.secret)+";doPost",{
   MailApp:{getRemainingDailyQuota:()=>100,sendEmail:m=>sent.push(m)},LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})}
 });
 function fakeGoogle(t){
+  const results=new Map();
   t.mock.method(globalThis,"fetch",async (url,options)=>{
+    assert.equal(options.redirect,"manual");
+    if(options.method==="GET"){
+      assert.equal(url.origin,"https://script.googleusercontent.com");
+      assert.equal(options.body,undefined);
+      assert.ok(results.has(url.href));
+      const response=results.get(url.href);
+      results.delete(url.href);
+      return new Response(response);
+    }
+    assert.equal(options.method,"POST");
     assert.equal(url,config.url);
-    return new Response(handle({postData:{contents:options.body}}));
+    const location="https://script.googleusercontent.com/macros/echo?id="+randomSecret();
+    results.set(location,handle({postData:{contents:options.body}}));
+    return Response.redirect(location,302);
   });
 }
 function lastCode(){return sent.at(-1).body.match(/[0-9]{6}/)[0]}
