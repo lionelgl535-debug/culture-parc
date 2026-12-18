@@ -7,7 +7,7 @@ import {readFileSync,readdirSync} from "node:fs";
 import {createHmac,pbkdf2Sync,randomBytes,createCipheriv} from "node:crypto";
 import {runInNewContext} from "node:vm";
 import {gmailScript} from "../lib/gmail-script.ts";
-import {randomSecret,protect,hash,sign} from "../lib/mail-crypto.ts";
+import {randomSecret,hash,sign} from "../lib/mail-crypto.ts";
 import {unlockOld} from "../lib/customer.ts";
 
 const sqlite=new DatabaseSync(":memory:");
@@ -34,12 +34,12 @@ async function api(data){
   assert.match(response.headers.get("cache-control"),/no-store/);
   return {status:response.status,...await response.json()};
 }
-const config={url:"https://script.google.com/macros/s/test/exec",secret:randomSecret()};
+const config={url:"https://script.google.com/macros/s/mock_deployment_culture_parc/exec",secret:randomSecret()};
 const sent=[],cache=new Map();
 const handle=runInNewContext(gmailScript(config.secret)+";doPost",{
   Utilities:{computeHmacSha256Signature:(data,key)=>Array.from(createHmac("sha256",key).update(data).digest())},
   ContentService:{createTextOutput:v=>v},CacheService:{getScriptCache:()=>({get:k=>cache.get(k),put:(k,v)=>cache.set(k,v)})},
-  MailApp:{sendEmail:m=>sent.push(m)},LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})}
+  MailApp:{getRemainingDailyQuota:()=>100,sendEmail:m=>sent.push(m)},LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})}
 });
 function fakeGoogle(t){
   t.mock.method(globalThis,"fetch",async (url,options)=>{
@@ -48,7 +48,7 @@ function fakeGoogle(t){
   });
 }
 function lastCode(){return sent.at(-1).body.match(/[0-9]{6}/)[0]}
-test("Un expéditeur absent ou une requête non signée ne crée aucun compte",async()=>{
+test("Un expéditeur absent ou une requête non signée ne crée aucun compte",async t=>{
   assert.equal((await api({action:"status"})).active,false);
   assert.equal((await api({action:"send"})).status,503);
   assert.equal((await api({action:"register"})).status,400);
@@ -56,7 +56,12 @@ test("Un expéditeur absent ou une requête non signée ne crée aucun compte",a
   const signature=await sign("wrong",[stamp,nonce,email,code,kind].join("|"));
   assert.equal(handle({postData:{contents:JSON.stringify({stamp,nonce,email,code,kind,signature})}}),"invalid");
   assert.equal(sent.length,0);
-  sqlite.prepare("INSERT INTO mail_settings VALUES (1,?)").run(await protect(env.CUSTOMER_MASTER,"mail-settings",JSON.stringify(config)));
+  fakeGoogle(t);
+  env.GMAIL_RELAY=JSON.stringify(config);
+  assert.deepEqual(await api({action:"status"}),{status:200,active:true});
+  delete env.GMAIL_RELAY;
+  assert.equal(sent.length,0);
+  assert.ok(!sqlite.prepare("SELECT encrypted FROM mail_settings").get().encrypted.includes(config.secret));
 });
 test("Vérification Gmail obligatoire, code lié au destinataire, usage unique, même clé après reconnexion",async t=>{
   fakeGoogle(t);

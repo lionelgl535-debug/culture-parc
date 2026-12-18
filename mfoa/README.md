@@ -18,7 +18,9 @@ Par défaut, le site simule les achats. Aucune opération bancaire et aucun appe
 
 ### Comptes clients
 
-Dans l’administration, ouvrir « Gmail » et suivre les instructions pour autoriser le compte Google du cinéma à envoyer les codes via Google Apps Script. Conserver le projet et sa clé de signature privés. Une fois le déploiement Google terminé, indiquer son URL dans la même fenêtre d’administration et cliquer sur « Tester et activer ». Le serveur vérifie que Google accepte le message destiné au gestionnaire. Contrôler la réception et les quotas Google avant le lancement. En cas de remplacement, supprimer l’ancien déploiement Google après activation du nouveau.
+Pour le déploiement initial, la configuration du relais est enregistrée dans le secret serveur `GMAIL_RELAY`. Exécuter `autoriserCultureParc` dans le projet Google du cinéma. À la première vérification réussie du quota Google, le site enregistre la configuration chiffrée dans D1. Cette vérification n’envoie aucun e-mail. Une configuration enregistrée par le gestionnaire prime sur le relais initial.
+
+Pour changer d’expéditeur, dans l’administration, ouvrir « Gmail » et suivre les instructions pour autoriser le compte Google du cinéma à envoyer les codes via Google Apps Script. Conserver le projet et sa clé de signature privés. Une fois le déploiement Google terminé, indiquer son URL dans la même fenêtre d’administration et cliquer sur « Tester et activer ». Le serveur vérifie que Google accepte le message destiné au gestionnaire. Contrôler la réception et les quotas Google avant le lancement. En cas de remplacement, supprimer l’ancien déploiement Google après activation du nouveau.
 
 Un client saisit son adresse Gmail puis le code à six chiffres reçu. Un code est utilisable une fois pendant dix minutes, avec cinq essais maximum. Chaque renvoi remplace le code précédent. Le compte est créé après vérification. Les achats connectés apparaissent dans « Mes billets ». L’accès dure jusqu’à douze heures dans l’onglet. Sur un appareil partagé, utiliser « Se déconnecter ».
 

@@ -2,7 +2,7 @@ import {env} from "cloudflare:workers";
 import {eq} from "drizzle-orm";
 import {getDb} from "@/db";
 import {mailSettings} from "@/db/schema";
-import {randomSecret,reveal,sign} from "@/lib/mail-crypto";
+import {protect,randomSecret,reveal,sign} from "@/lib/mail-crypto";
 
 export type MailConfig={url:string,secret:string};
 export function master(){
@@ -10,12 +10,37 @@ export function master(){
   if(!secret||secret.length<48)throw Error("Configuration indisponible");
   return secret;
 }
+export function hasInitialRelay(){
+  return Boolean((env as {GMAIL_RELAY?:string}).GMAIL_RELAY);
+}
+let retryAfter=0;
 export async function mailConfig():Promise<MailConfig|null>{
   const [setting]=await getDb().select().from(mailSettings).where(eq(mailSettings.id,1));
-  return setting?JSON.parse(await reveal(master(),"mail-settings",setting.encrypted)):null;
+  // A sender changed in the dashboard takes precedence over the initial deployment.
+  if(setting)return JSON.parse(await reveal(master(),"mail-settings",setting.encrypted));
+  const initial=(env as {GMAIL_RELAY?:string}).GMAIL_RELAY;
+  if(!initial)return null;
+  const {url,secret}=JSON.parse(initial) as MailConfig;
+  if(!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,220}\/exec$/.test(url)||!/^[0-9a-f]{64}$/.test(secret))
+    throw Error("Configuration de l’expéditeur incorrecte.");
+  // Never switch old accounts to codes until the Google project is authorized.
+  if(Date.now()<retryAfter)return null;
+  const config={url,secret};
+  try{
+    await callRelay(config,"check@example.com","000000","ready");
+  }catch{
+    retryAfter=Date.now()+15000;
+    return null;
+  }
+  const encrypted=await protect(master(),"mail-settings",JSON.stringify(config));
+  await getDb().insert(mailSettings).values({id:1,encrypted}).onConflictDoNothing();
+  return config;
 }
 export async function deliver(config:MailConfig,email:string,code:string,check=false){
-  const stamp=Date.now(),nonce=randomSecret(),kind=check?"test":"login";
+  return callRelay(config,email,code,check?"test":"login");
+}
+async function callRelay(config:MailConfig,email:string,code:string,kind:"test"|"login"|"ready"){
+  const stamp=Date.now(),nonce=randomSecret();
   const signature=await sign(config.secret,[stamp,nonce,email,code,kind].join("|"));
   const signal=AbortSignal.timeout(20000);
   let res=await fetch(config.url,{method:"POST",headers:{"Content-Type":"application/json"},
@@ -26,5 +51,6 @@ export async function deliver(config:MailConfig,email:string,code:string,check=f
     if(url.origin!=="https://script.googleusercontent.com")throw Error("Déploiement Google privé");
     res=await fetch(url,{redirect:"error",signal});
   }
-  if(!res.ok||await res.text()!=="sent:"+nonce)throw Error("Envoi impossible");
+  const expected=(kind==="ready"?"ready:":"sent:")+nonce;
+  if(!res.ok||await res.text()!==expected)throw Error("Envoi impossible");
 }

@@ -1,5 +1,5 @@
 import {getDb} from "@/db";
-import {customerWallets,mailChallenges,mailSettings,walletAttempts} from "@/db/schema";
+import {customerWallets,mailChallenges,walletAttempts} from "@/db/schema";
 import {and,eq,gt,lt,sql} from "drizzle-orm";
 import {z} from "zod";
 import {hash,sign,protect,reveal,newCode,randomSecret} from "@/lib/mail-crypto";
@@ -31,8 +31,7 @@ export async function POST(req:Request){
     return failure("Requête invalide.");
   const body=await req.json().catch(()=>null) as {action?:string}|null;
   if(body?.action==="status"){
-    const active=await getDb().select({id:mailSettings.id}).from(mailSettings).where(eq(mailSettings.id,1));
-    return reply({active:active.length>0});
+    return reply({active:Boolean(await mailConfig())});
   }
   const parsed=input.safeParse(body);
   if(!parsed.success)return failure("Vérifiez votre adresse e-mail et les informations saisies.");
