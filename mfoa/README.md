@@ -14,7 +14,13 @@ Cliquer sur la période pour choisir de 1 à 7 jours. Les séances suivent la no
 
 ## Paiement
 
-Par défaut, le site simule les achats. Aucune opération bancaire et aucun appel au prestataire n’ont lieu dans ce mode. Les billets d’essai portent la mention « Non valable à l’entrée ». Le bouton « Mes billets » retrouve les commandes grâce à une clé aléatoire conservée dans le navigateur utilisé pour la réservation. Effacer les données du navigateur retire cet accès.
+Par défaut, le site simule les achats. Aucune opération bancaire et aucun appel au prestataire n’ont lieu dans ce mode. Les billets d’essai portent la mention « Non valable à l’entrée ». En invité, « Mes billets » utilise une clé aléatoire propre au navigateur et au domaine de l’achat. Effacer les données du navigateur retire cet accès. Les billets invités restent séparés des comptes personnels.
+
+### Comptes clients
+
+Sur la billetterie, choisir « Se connecter », puis « Créer mon compte ». Les achats effectués après connexion apparaissent dans « Mes billets », avec leur date, leur montant et leur statut. Se reconnecter avec la même adresse et le même mot de passe pour récupérer les reçus sur un autre appareil. L’accès dure au maximum douze heures dans l’onglet. Sur un appareil partagé, utiliser « Se déconnecter ».
+
+La migration `0002_customer_wallets` ajoute les clés chiffrées des clients et les compteurs de tentatives. Le navigateur dérive avec PBKDF2 deux secrets distincts pour la preuve de connexion et le chiffrement AES-GCM de la clé aléatoire des billets. Le serveur conserve l’empreinte de l’identifiant, l’empreinte de la preuve et la clé chiffrée. L’adresse sert d’identifiant sans vérification de la boîte mail. Le mot de passe est indispensable pour déchiffrer la clé. Aucune réinitialisation par e-mail n’est disponible. Cet accès ne donne aucun droit d’administration.
 
 Les commandes sont conservées en D1. Le navigateur transmet la séance et les quantités. Le serveur détermine le montant en XAF. Il autorise uniquement les catégories prévues pour chaque film. La limite est fixée à dix entrées par commande.
 

@@ -33,11 +33,14 @@ export async function GET(req:Request){
   const owner=await ownerKey(req);
   if(!owner) return reply({mode});
   const db=getDb();
-  const id=new URL(req.url).searchParams.get("id");
-  const rows=await db.select().from(orders).where(and(eq(orders.owner,owner),id?eq(orders.id,id):undefined)).orderBy(desc(orders.created)).limit(100);
-  if(!id) return reply({tickets:rows.map(ticket),mode});
+  const params=new URL(req.url).searchParams;
+  const id=params.get("id"),offset=Number(params.get("offset")||0);
+  if(!Number.isSafeInteger(offset)||offset<0)return error("Page invalide.");
+  const rows=await db.select().from(orders).where(and(eq(orders.owner,owner),id?eq(orders.id,id):undefined))
+    .orderBy(desc(orders.created),desc(orders.id)).limit(id?1:21).offset(id?0:offset);
+  if(!id) return reply({tickets:rows.slice(0,20).map(ticket),more:rows.length>20,mode});
   const row=rows[0];
-  if(!row) return error("Billet introuvable sur cet appareil.",404);
+  if(!row) return error("Billet introuvable. Vérifiez le compte utilisé lors de l’achat.",404);
   if(row.status==="pending" && row.mode===mode && mode!=="demo" && token){
     try{
       const result=await provider("/deposits/"+row.id);

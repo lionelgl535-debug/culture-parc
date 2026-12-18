@@ -3,6 +3,7 @@ import "./globals.css";
 import "./film-banner.css";
 import "./week.css";
 import "./mobile-money.css";
+import "./account.css";
 
 export const metadata: Metadata = {
   title: "Culture Parc Mfoa — Cinéma à Brazzaville et à Pointe-Noire",

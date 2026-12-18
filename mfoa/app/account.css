@@ -1,0 +1,26 @@
+.account-link,.account-card>div,.account-card button,.signed-as,.sign-prompt{display:flex;align-items:center;gap:9px}
+.account-link{font-size:.96rem;font-weight:650;white-space:nowrap;min-height:42px}
+.account-link:hover,.account-link.connected,.account-card svg,.signed-as svg,.sign-prompt svg,.sign-prompt strong,.account-card button:hover{color:var(--gold)}
+.account-intro{color:var(--sub);line-height:1.5;margin:-8px 0 22px}
+.access-form label{display:block;font-weight:650;margin:16px 0 7px}
+.access-form input{display:block;width:100%;min-height:48px;padding:10px 14px;border-radius:10px;border:1px solid #47474e;background:#222226;font-size:1rem}
+.password-box{position:relative}
+.password-box input{padding-right:48px}
+.password-box button{position:absolute;top:3px;right:4px;color:var(--sub)}
+.access-form .full{margin-top:22px}
+.access-form .full+.back{color:var(--gold)}
+.account-card,.sign-prompt{background:#222226;border:1px solid #39393f;border-radius:14px;padding:15px;width:100%;text-align:left;line-height:1.45}
+.account-card>div,.signed-as,.history span{overflow-wrap:anywhere;min-width:0}
+.account-card button{color:var(--sub);font-size:.9rem;font-weight:600;padding:9px 0 2px 29px}
+.account-card button svg{width:16px;color:inherit}
+.signed-as,.sign-prompt{margin:12px 0;font-size:.925rem;color:var(--sub)}
+.sign-prompt{gap:13px}
+.sign-prompt:hover{border-color:var(--gold)}
+.history{align-items:flex-start}
+.history small{line-height:1.45;font-weight:500;font-size:.86rem;display:block;margin-top:4px}
+.history strong{color:var(--gold);font-size:.94rem}
+@media(min-width:761px){.top{gap:2.5vw}.top .actions{gap:clamp(15px,1.8vw,32px)}.top .wallet{white-space:nowrap}}
+@media(max-width:1120px){.actions .account-link span{display:none}.actions .account-link{width:38px;justify-content:center}}
+@media(min-width:761px) and (max-width:990px){.top .actions{gap:8px}.top nav{gap:14px}.top{gap:12px}.top .wallet{padding-inline:12px}.top .logo{width:110px}.top .header-city .city-choice select{font-size:.87rem}}
+@media(min-width:761px) and (max-width:825px){.top .actions{gap:5px}.top .logo,.top .logo svg{width:96px}.top nav{font-size:.92rem;gap:10px}.top .wallet{font-size:.86rem;padding-inline:10px}}
+@media(max-width:380px){.top{gap:4px}.top .logo,.top .logo svg{width:90px}.top .actions{gap:2px}.top .wallet{padding-inline:9px;gap:5px}.history{flex-wrap:wrap}}

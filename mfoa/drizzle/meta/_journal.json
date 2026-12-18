@@ -15,6 +15,13 @@
       "when": 1797592429340,
       "tag": "0001_strong_kitty_pryde",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797607653709,
+      "tag": "0002_customer_wallets",
+      "breakpoints": true
     }
   ]
 }

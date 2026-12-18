@@ -26,10 +26,12 @@ export default {
       return Response.redirect(cinema + "/signin-with-chatgpt?return_to=%2Fconnexion", 302);
     }
     const tickets = path === "/api/billets";
+    const account = path === "/api/compte";
     const asset = publicFiles.has(path) ||
       /^\/(?:_next\/static|posters|bandeaux)\/[\w./-]+$/.test(path);
-    if (!pages.has(path) && !asset && !tickets && path !== "/api/affiches") return refuse(404);
-    if (!read && !(tickets && request.method === "POST")) return refuse(405);
+    if (!pages.has(path) && !asset && !tickets && !account && path !== "/api/affiches") return refuse(404);
+    if (account && (read || url.search)) return refuse(405);
+    if (!read && !((tickets || account) && request.method === "POST")) return refuse(405);
     const headers = new Headers();
     for (const key of ["accept","accept-language","rsc","next-router-state-tree","next-router-prefetch","next-url"]) {
       const value = request.headers.get(key);
@@ -38,12 +40,12 @@ export default {
     if (tickets) {
       const key = request.headers.get("x-cinema-key");
       if (key && /^[a-f0-9]{64}$/.test(key)) headers.set("X-Cinema-Key",key);
-      if (!read) {
-        if (!headers.has("X-Cinema-Key") || request.headers.get("origin") !== url.origin) return refuse(403);
-        if (!request.headers.get("content-type")?.startsWith("application/json")) return refuse(415);
-        if (Number(request.headers.get("content-length")) > 16384) return refuse(413);
-        headers.set("Content-Type","application/json");
-      }
+    }
+    if (!read) {
+      if ((tickets && !headers.has("X-Cinema-Key")) || request.headers.get("origin") !== url.origin) return refuse(403);
+      if (!request.headers.get("content-type")?.startsWith("application/json")) return refuse(415);
+      if (Number(request.headers.get("content-length")) > (account ? 1024 : 16384)) return refuse(413);
+      headers.set("Content-Type","application/json");
     }
     try {
       const response = await fetch(cinema + path + url.search, {

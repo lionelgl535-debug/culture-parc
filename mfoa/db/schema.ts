@@ -19,3 +19,16 @@ export const managers = sqliteTable("cinema_manager", {
   id: integer("id").primaryKey(),
   userId: text("user_id").notNull(),
 });
+
+// The server only keeps a digest of the login proof and a wrapped wallet key.
+export const customerWallets = sqliteTable("customer_wallets", {
+  account: text("account").primaryKey(),
+  verifier: text("verifier").notNull(),
+  sealed: text("sealed").notNull(),
+  created: integer("created").notNull(),
+});
+export const walletAttempts = sqliteTable("wallet_attempts", {
+  bucket: text("bucket").primaryKey(),
+  since: integer("since").notNull(),
+  attempts: integer("attempts").notNull(),
+}, t => [index("wallet_attempts_since").on(t.since)]);
