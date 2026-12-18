@@ -4,7 +4,9 @@ Le site reprend le programme fourni pour Brazzaville et Pointe-Noire du 15 au 20
 
 ## Tableau de bord
 
-La gestion est hébergée sur [un site privé séparé](https://culture-parc-gestion.lilac-basil-2353.chatgpt.site). La billetterie ne sert aucune page d’administration. Les routes de lecture des ventes et des calendriers, de publication et de dépôt d’affiches vérifient une signature HMAC horodatée. La clé CINEMA_LINK_SECRET est configurée comme secret serveur sur les deux sites. Les commandes, affiches et programmes restent dans les stockages D1 et R2 de cette billetterie.
+La billetterie reste à la racine. L’adresse `/connexion` ouvre l’espace de gestion et `/connexion/ventes` donne accès aux ventes. Le compte connecté doit correspondre au secret serveur `MANAGER_EMAIL`. Les pages et les actions du gestionnaire vérifient cette identité côté serveur. Le site de gestion indépendant reste privé et utilise des requêtes signées avec `CINEMA_LINK_SECRET`. Ces deux accès utilisent les mêmes données D1 et R2.
+
+Depuis ce dossier, lancer `node scripts/sync-admin.mjs` après une modification des composants de gestion dans le dossier voisin `gestion`. Seuls les composants d’interface et la préparation des images sont synchronisés. Pour la prévisualisation locale uniquement, définir `MANAGER_EMAIL=seedy@sites.test` dans le fichier `.dev.vars` ignoré par Git.
 
 Sélectionner une ville, puis cliquer sur « Ajouter un film » ou sur une fiche existante. Le navigateur adapte les affiches avant l’envoi au stockage R2. Les heures et les minutes se choisissent séparément de 00 h 00 à 23 h 59. Une case vide crée une séance, un horaire ouvre sa fiche. Le bouton « Ajouter une séance » permet aussi d’en ajouter plusieurs le même jour. Une fiche sans séance reste disponible dans le tableau de bord.
 

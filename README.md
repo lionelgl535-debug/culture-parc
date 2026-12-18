@@ -7,11 +7,13 @@ La billetterie et le tableau de bord sont deux applications distinctes, héberg�
 | Programme et billetterie | [mfoa](./mfoa/) | [Site du cinéma](https://culture-parc-mfoa-cinema.lilac-basil-2353.chatgpt.site/) |
 | Programmation et ventes | [gestion](./gestion/) | [Gestion privée](https://culture-parc-gestion.lilac-basil-2353.chatgpt.site/) |
 
+La billetterie répond à la racine du domaine. Les responsables se connectent sous `/connexion` et consultent les ventes sous `/connexion/ventes`. Le site de gestion indépendant reste privé.
+
 ## Développement local
 
 Utiliser Node.js 22.13 ou une version plus récente. Exécuter `npm ci` dans chacun des deux dossiers. Les applications utilisent le runtime Cloudflare et les liaisons de stockage D1 et R2 de Sites.
 
-Pour tester la gestion locale, définir une même valeur aléatoire de développement pour `CINEMA_LINK_SECRET` dans chaque fichier `.dev.vars`. Dans celui de `gestion`, ajouter `MANAGER_EMAIL=seedy@sites.test` pour le compte de prévisualisation local et une valeur factice pour `CINEMA_SERVICE_TOKEN`. Garder ces fichiers hors de Git et utiliser des secrets distincts en production.
+Pour tester la gestion locale, définir une même valeur aléatoire de développement pour `CINEMA_LINK_SECRET` dans chaque fichier `.dev.vars`. Ajouter `MANAGER_EMAIL=seedy@sites.test` dans les deux fichiers pour le compte de prévisualisation local. Ajouter une valeur factice pour `CINEMA_SERVICE_TOKEN` dans celui de `gestion`. Garder ces fichiers hors de Git et utiliser des secrets distincts en production.
 
 Dans le dossier `mfoa`, lancer la billetterie.
 

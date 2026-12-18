@@ -1,4 +1,3 @@
-// Old bookmarks should lead to the private editor. Keep uploads signed.
 export function GET(){
-  return Response.redirect("https://culture-parc-gestion.lilac-basil-2353.chatgpt.site/",307);
+  return new Response(null,{status:307,headers:{Location:"/connexion","Cache-Control":"no-store"}});
 }
