@@ -143,3 +143,46 @@
 .week-table .custom-band:hover:after{content:"";position:absolute;inset:0;border:2px solid var(--gold);pointer-events:none}
 .week-table .custom-band:hover .banner-details b{color:var(--gold)}
 .week-table thead th:first-child span{white-space:normal;line-height:1.1}
+
+.week-zoom,.week-table thead th .day-short,.week-time .tag-short{display:none}
+.week-table thead th .day-name{display:inline;padding:0;letter-spacing:normal;text-transform:none}
+.week-time i{font-style:normal}
+@media(max-width:760px){
+  .week{width:calc(100% - 20px);padding-top:15px}
+  .week-title,.week-guide{padding-inline:5px}
+  .week-title h1{font-size:clamp(1.36rem,6.1vw,1.85rem)}
+  .week-guide{margin:9px 0;gap:6px;font-size:.8125rem}
+  .week-guide p{min-width:0}
+  .week-scroll{display:none}
+  .week-zoom{display:inline-flex;gap:6px;align-items:center;justify-content:center;padding:0 10px;min-height:36px;font-size:.8125rem;font-weight:650;color:var(--gold);background:var(--surface);border:1px solid #414147;border-radius:9px}
+  .week-zoom svg{width:15px;height:15px}
+  .compact .week-frame{max-height:none;border-radius:9px}
+  .compact .week-table{--band-height:clamp(46px,12vw,56px);min-width:0}
+  .compact .week-table .title-column{width:clamp(87px,28vw,174px)}
+  .compact .week-table[data-days="7"] .title-column{width:clamp(80px,25vw,165px)}
+  .compact .week-table thead th{height:38px;font-size:clamp(11px,2.85vw,14px);line-height:1.12}
+  .compact .week-table thead th:first-child{font-size:clamp(11px,2.85vw,14px);padding:0 3px}
+  .compact .week-table thead th .day-name{display:none}
+  .compact .week-table thead th .day-short{display:block}
+  .compact .week-table thead th strong{font-size:clamp(13px,3.4vw,16px);margin-top:2px}
+  .compact .week-time strong{font-size:clamp(11px,3.18vw,16px);letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+  .compact .week-table[data-days="7"] .week-time strong{font-size:clamp(10px,2.95vw,16px)}
+  .compact .hour-divider{font-size:0}
+  .compact .hour-divider:after{content:":";font-size:clamp(10px,3vw,15px)}
+  .compact .week-time span{font-size:clamp(9px,2.45vw,12px);line-height:1.15}
+  .compact .week-time .vf{margin-top:2px}
+  .compact .week-table[data-days="7"] .week-time .vost{font-size:clamp(7px,2.1vw,11px)}
+  .compact .week-time .vost{font-size:clamp(8px,2.12vw,12px);letter-spacing:-.04em;padding:1px 0;margin-top:2px}
+  .compact .week-time:has(.premiere,.nouveau){padding-bottom:14px}
+  .compact .week-time :is(.premiere,.nouveau){padding:1px 0;line-height:12px;text-transform:none}
+  .compact .tag-full{display:none}
+  .compact .tag-short{display:inline}
+  .compact .week-table .film-band .band-art{height:calc(100% - 16px);width:100%;mask-image:none}
+  .compact .week-table .film-band .band-info,.compact .banner-details{height:16px;padding:0 4px;justify-content:center;background:#111115}
+  .compact .week-table .film-band .band-info strong,.compact .banner-details b{font:650 11px/1 DM,sans-serif;flex-direction:row;gap:4px;margin:0}
+  .compact .week-table .film-band .band-info .age-limit{font-size:10px}
+  .compact .week-table .band-genres,.compact .banner-details div{display:none}
+  .compact .banner-art{bottom:16px}
+  .compact .banner-name{font-size:clamp(11px,3.5vw,17px)}
+  .compact .week-prices{margin-top:12px}
+}

@@ -28,13 +28,14 @@ export function Logo(){
 
 export function Welcome(){
   return <div className="hero">
-    <picture>
-      <source media="(min-width:761px)" srcSet="/cinema-hd.webp"/>
-      <img src="/bienvenue.jpg" fetchPriority="high" alt=""/>
-    </picture>
+    <img className="cover-art" src="/cinema-hd.webp" fetchPriority="high" alt=""/>
     <span className="sr-only">Bienvenue ! Cinéma, jeux, spectacles… Tout ce que vous aimez. Vivez la culture autrement.</span>
-    <div className="cover-logo"><Mark name="welcome"/></div>
-    <svg aria-hidden="true" className="cover-copy" viewBox="0 0 1600 488">
+    <div className="cover-mobile" aria-hidden="true">
+      <strong>Bienvenue !</strong>
+      <span>Cinéma, jeux, spectacles…<br/>Tout ce que vous aimez</span>
+      <small>Vivez la culture autrement.</small>
+    </div>
+    <svg aria-hidden="true" className="cover-copy" viewBox="0 58 1600 488">
       <g fill="#ffb20b">
         <text x="818" y="301" fontFamily="Anton, Impact, sans-serif" fontSize="122" textLength="608" lengthAdjust="spacingAndGlyphs">Bienvenue</text>
         <path transform="rotate(19 1484 235)" d="M1467 160H1502L1499 258H1470ZM1469 268H1500V301H1469Z"/>

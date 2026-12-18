@@ -148,8 +148,8 @@ export default function Cinema({programmeActive=false,calendars}:{programmeActiv
         </div>
         <div className="tools">
           <div className="dates" aria-label="Filtrer par jour">
-            <button aria-pressed={!day} onClick={()=>setDay(0)}>Toute la semaine</button>
-            {days.map(d=><button key={d} aria-pressed={day===dayNumber(d)} onClick={e=>{setDay(dayNumber(d));e.currentTarget.scrollIntoView({block:"nearest",inline:"nearest"})}}>{weekday(d).slice(0,3)}. {dayNumber(d)}</button>)}
+            <button aria-pressed={!day} onClick={()=>setDay(0)} aria-label="Toute la semaine"><span className="wide-label">Toute la semaine</span><span className="short-label">Tous</span></button>
+            {days.map(d=><button key={d} aria-pressed={day===dayNumber(d)} onClick={e=>{setDay(dayNumber(d));e.currentTarget.scrollIntoView({block:"nearest",inline:"nearest"})}}><span>{weekday(d).slice(0,3)}.</span> <b>{dayNumber(d)}</b></button>)}
           </div>
           <div className="views"><button className="iconbtn searchbtn" aria-expanded={search} aria-label="Rechercher un film" onClick={()=>{setSearch(!search);setTerm("")}}>{search?<X/>:<Search/>}</button>
             <div className="toggle"><button aria-label="Vue grille" aria-pressed={!list} onClick={()=>setList(false)}><LayoutGrid/></button><button aria-label="Vue liste" aria-pressed={list} onClick={()=>setList(true)}><List/></button></div>
