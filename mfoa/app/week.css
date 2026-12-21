@@ -186,3 +186,8 @@
   .compact .banner-name{font-size:clamp(11px,3.5vw,17px)}
   .compact .week-prices{margin-top:12px}
 }
+
+.week-table thead th.past{background:#a82735;color:#fff}
+.week-table tbody tr td.past{background:#211618}
+.week-table tbody tr td.past:has(button){background:#301c20}
+.week-table .past .week-time strong{color:#ff999e}

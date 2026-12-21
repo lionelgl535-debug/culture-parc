@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {films,calculate,paymentBreakdown,start,programmeFor,programmes} from "../lib/programme.ts";
+import {cinemaDay,availableDays,films,calculate,paymentBreakdown,start,programmeFor,programmes} from "../lib/programme.ts";
 
 test("Programme du 15 au 20 décembre à Brazzaville",()=>{
   assert.equal(films.length,9);
@@ -50,4 +50,16 @@ test("Frais par commande, arrondi au franc, seuil et exemple du reçu",()=>{
   const order=calculate({city:"pn",film:"avengers",show:2,qty:[0,0,0,5,0]});
   assert.equal(order.total,25975);
   assert.deepEqual(order.booking.charges,{subtotal:25000,fixed:100,fees:975});
+});
+
+test("Les jours disparaissent à minuit à Brazzaville, même au changement d’année",()=>{
+  const range={from:"2026-12-30",to:"2027-01-02"};
+  const before=cinemaDay(Date.parse("2026-12-31T22:59:59.999Z"));
+  const after=cinemaDay(Date.parse("2026-12-31T23:00:00Z"));
+  assert.equal(before,"2026-12-31");
+  assert.equal(after,"2027-01-01");
+  assert.deepEqual(availableDays(range,before),["2026-12-31","2027-01-01","2027-01-02"]);
+  assert.deepEqual(availableDays(range,after),["2027-01-01","2027-01-02"]);
+  assert.deepEqual(availableDays(range,"2027-01-03"),[]);
+  assert.equal(availableDays(range,"2026-12-29").length,4);
 });

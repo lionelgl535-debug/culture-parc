@@ -1,7 +1,7 @@
 "use client";
 import {useEffect, useRef, useState, type ReactNode} from "react";
 import {CalendarDays, MapPin, Ticket, LayoutGrid, List, X, Clock3, Search, Minus, Plus, Phone, Download, Menu, CalendarRange, Check, RotateCw, ChevronLeft, Clapperboard, FileImage, UserRound, LogOut} from "lucide-react";
-import {venues,validCity,type City,type Calendars,calendarDays,weekday,showDate,dayNumber,longDate,rangeText,posterFor,rates,price,notes,format,calculate,categories,start,sessionId,type Film,type Mode,type Ticket as Receipt,type Show} from "@/lib/programme";
+import {venues,validCity,type City,type Calendars,availableDays,cinemaDay,shiftDate,weekday,showDate,dayNumber,longDate,rangeText,posterFor,rates,price,notes,format,calculate,categories,start,sessionId,type Film,type Mode,type Ticket as Receipt,type Show} from "@/lib/programme";
 
 import Week, {FilmDetails,CityChoice} from "./Week";
 import {ProfileForm,Loyalty} from "./CustomerProfile";
@@ -55,16 +55,41 @@ function Summary({film,show,city}:{film:Pick<Film,"id"|"title"|"poster">,show:Sh
     </div>
   </div>
 }
-export default function Cinema({programmeActive=false,calendars}:{programmeActive?:boolean,calendars:Calendars}){
+function useCinemaDay(initialDay:string){
+  const [today,setToday]=useState(initialDay);
+  useEffect(()=>{
+    let timer:ReturnType<typeof setTimeout>;
+    function sync(){
+      clearTimeout(timer);
+      const now=Date.now(),date=cinemaDay(now);
+      setToday(date);
+      const midnight=Date.parse(shiftDate(date,1)+"T00:00:00+01:00");
+      timer=setTimeout(sync,midnight-now);
+    }
+    sync();
+    document.addEventListener("visibilitychange",sync);
+    window.addEventListener("pageshow",sync);
+    return ()=>{
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange",sync);
+      window.removeEventListener("pageshow",sync);
+    };
+  },[]);
+  return today;
+}
+
+export default function Cinema({programmeActive=false,calendars,initialDay}:{programmeActive?:boolean,calendars:Calendars,initialDay:string}){
   const [city,setCity]=useState<City>("bz");
   const venue=venues[city];
   const calendar=calendars[city];
-  const days=calendarDays(calendar);
+  const today=useCinemaDay(initialDay);
+  const days=availableDays(calendar,today);
+  const ended=calendar.to<today;
   const films=calendar.films.filter(f=>f.shows.length);
   const phoneLink="tel:+242"+venue.phone.replaceAll(" ","");
   function changeCity(next:City){
     setCity(next);
-    setDay(0);
+    setDay("");
     setTerm("");
     setMenu(false);
     try{localStorage.setItem("mfoa-city",next)}catch{}
@@ -75,7 +100,7 @@ export default function Cinema({programmeActive=false,calendars}:{programmeActiv
       if(validCity(saved))setCity(saved);
     }catch{}
   },[]);
-  const [day,setDay]=useState(0),[list,setList]=useState(false),[search,setSearch]=useState(false),[term,setTerm]=useState("");
+  const [chosenDate,setDay]=useState(""),[list,setList]=useState(false),[search,setSearch]=useState(false),[term,setTerm]=useState("");
   const [panel,setPanel]=useState<Panel|null>(null),[menu,setMenu]=useState(false);
   const [film,setFilm]=useState<Film>(films[0]??{id:"",title:"",genre:"",duration:"",tag:"",shows:[]}),[index,setIndex]=useState(0),[qty,setQty]=useState<number[]>([]);
   const [mode,setMode]=useState<Mode>("demo"),[busy,setBusy]=useState(false),[err,setErr]=useState("");
@@ -96,15 +121,17 @@ export default function Cinema({programmeActive=false,calendars}:{programmeActiv
   const total=qty.reduce((n,x)=>n+x,0);
   const selected=film.shows[index];
   const expired=(s:Show)=>mode==="live"&&start(s)<=Date.now();
-  const filtered=(f:Film)=>f.shows.filter(s=>!day||s.day===day);
+  const day=days.includes(chosenDate)?chosenDate:"";
+  const filtered=(f:Film)=>f.shows.filter(s=>day?showDate(s)===day:showDate(s)>=today);
   const plain=(str:string)=>str.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
-  const visible=films.filter(f=>filtered(f).length&&plain(f.title).includes(plain(term.trim())));
+  const visible=films.filter(f=>(ended||filtered(f).length)&&plain(f.title).includes(plain(term.trim())));
   const open=(p:Panel|null)=>{if(!busy){setWelcome("");if(!p){setPhone("");setBuyerName("")}setPanel(p);setMenu(false);setErr("")}};
   const failure=(e:unknown)=>setErr(e instanceof Error?e.message:"Connexion impossible. Veuillez réessayer.");
   function choose(f:Film,s?:Show){
     setPhone(profile?.country==="CG"?mobileNumber(profile.phone).formatted:"");setBuyerName(profile?fullName(profile):"");
     setFilm(f);
-    setIndex(f.shows.indexOf(s||filtered(f).find(x=>!expired(x))||filtered(f)[0]));
+    const options=filtered(f);
+    setIndex(f.shows.indexOf(s||options.find(x=>!expired(x))||options[0]||f.shows[0]));
     setQty(price.map((_,i)=>i===categories(f)[0]?1:0));
     open("fiche");
   }
@@ -221,7 +248,7 @@ export default function Cinema({programmeActive=false,calendars}:{programmeActiv
       </div>
     </div>{menu&&<div className="dropdown">{nav}{accountButton}{!programmeActive&&<CityChoice city={city} changeCity={changeCity}/>}</div>}</header>
     <main>
-      {programmeActive?<Week calendar={calendar} showFilm={choose} expired={expired} city={city} changeCity={changeCity}/>:<>
+      {programmeActive?<Week today={today} calendar={calendar} showFilm={choose} expired={expired} city={city} changeCity={changeCity}/>:<>
       <Welcome/>
       <section className="wrap schedule" id="programme">
         <div className="heading">
@@ -229,10 +256,10 @@ export default function Cinema({programmeActive=false,calendars}:{programmeActiv
           <a className="range" href="/programme"><CalendarDays/>{rangeText(calendar)}</a>
         </div>
         <div className="tools">
-          <div className="dates" aria-label="Filtrer par jour">
-            <button aria-pressed={!day} onClick={()=>setDay(0)} aria-label="Toute la semaine"><span className="wide-label">Toute la semaine</span><span className="short-label">Tous</span></button>
-            {days.map(d=><button key={d} aria-pressed={day===dayNumber(d)} onClick={e=>{setDay(dayNumber(d));e.currentTarget.scrollIntoView({block:"nearest",inline:"nearest"})}}><span>{weekday(d).slice(0,3)}.</span> <b>{dayNumber(d)}</b></button>)}
-          </div>
+          {ended?<p className="schedule-ended" role="status">Programme terminé</p>:<div className="dates" aria-label="Filtrer par jour">
+            <button aria-pressed={!day} onClick={()=>setDay("")} aria-label="Toute la semaine"><span className="wide-label">Toute la semaine</span><span className="short-label">Tous</span></button>
+            {days.map(d=><button key={d} aria-pressed={day===d} onClick={e=>{setDay(d);e.currentTarget.scrollIntoView({block:"nearest",inline:"nearest"})}}><span>{weekday(d).slice(0,3)}.</span> <b>{dayNumber(d)}</b></button>)}
+          </div>}
           <div className="views"><button className="iconbtn searchbtn" aria-expanded={search} aria-label="Rechercher un film" onClick={()=>{setSearch(!search);setTerm("")}}>{search?<X/>:<Search/>}</button>
             <div className="toggle"><button aria-label="Vue grille" aria-pressed={!list} onClick={()=>setList(false)}><LayoutGrid/></button><button aria-label="Vue liste" aria-pressed={list} onClick={()=>setList(true)}><List/></button></div>
           </div>
@@ -247,12 +274,12 @@ export default function Cinema({programmeActive=false,calendars}:{programmeActiv
             <div className="detail">
               <h2><button onClick={()=>choose(f)}>{f.title}</button></h2>
               <p className="meta"><Clock3/>{f.duration}<b>·</b>{f.genre}</p>
-              {(day>0||list)?<div className="times">{filtered(f).map(s=><button key={s.day+s.time} disabled={expired(s)} onClick={()=>choose(f,s)}>{!day&&weekday(showDate(s)).slice(0,3)+". "+s.day+" · "}{showTime(s)} <small>{s.version}</small></button>)}</div>:
-              <button className="book" onClick={()=>choose(f)}><Ticket/>Voir les séances</button>}
+              {!ended&&(day||list)?<div className="times">{filtered(f).map(s=><button key={s.day+s.time} disabled={expired(s)} onClick={()=>choose(f,s)}>{!day&&weekday(showDate(s)).slice(0,3)+". "+s.day+" · "}{showTime(s)} <small>{s.version}</small></button>)}</div>:
+              <button className="book" onClick={()=>choose(f)}>{ended?<><Clapperboard/>Voir la fiche</>:<><Ticket/>Voir les séances</>}</button>}
             </div>
           </article>)}
         </div>
-        {!films.length?<div className="empty"><Clapperboard/><p>Le prochain programme de {venue.city} sera bientôt disponible.</p></div>:!visible.length&&<div className="empty"><Clapperboard/><p>Aucun film ne correspond à cette recherche.</p><button className="outline" onClick={()=>{setTerm("");setDay(0)}}>Voir tous les films</button></div>}
+        {!films.length?<div className="empty"><Clapperboard/><p>Le prochain programme de {venue.city} sera bientôt disponible.</p></div>:!visible.length&&<div className="empty"><Clapperboard/><p>Aucun film ne correspond à cette recherche.</p><button className="outline" onClick={()=>{setTerm("");setDay("")}}>Voir tous les films</button></div>}
       </section>
       </>}
     </main>

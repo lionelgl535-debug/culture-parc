@@ -81,6 +81,11 @@ export function calendarDays({from,to}:Pick<Calendar,"from"|"to">){
   const length=(Date.parse(to)-Date.parse(from))/86400000+1;
   return length>0&&length<=7?Array.from({length},(_,i)=>shiftDate(from,i)):[];
 }
+// Both cinemas use Congo time, including when the visitor is abroad.
+const cinemaDate=new Intl.DateTimeFormat("sv-SE",{timeZone:"Africa/Brazzaville"});
+export const cinemaDay=(now=Date.now())=>cinemaDate.format(now);
+export const availableDays=(calendar:Pick<Calendar,"from"|"to">,today:string)=>
+  calendarDays(calendar).filter(date=>date>=today);
 export const dayNumber=(date:string)=>Number(date.slice(-2));
 export function dateLabel(date:string,options:Intl.DateTimeFormatOptions){
   const label=new Intl.DateTimeFormat("fr-FR",{timeZone:"UTC",...options}).format(new Date(date));

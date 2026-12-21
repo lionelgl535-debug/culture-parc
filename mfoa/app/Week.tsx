@@ -6,6 +6,7 @@ import {details} from "@/lib/fiches";
 
 type Props={
   calendar:Calendar;
+  today:string;
   showFilm:(film:Film,show?:Show)=>void;
   expired:(s:Show)=>boolean;
   city:City;
@@ -37,7 +38,7 @@ function FilmBand({film,onClick}:{film:Film,onClick:()=>void}){
   </button>
 }
 
-export default function Week({showFilm,expired,city,changeCity,calendar}:Props){
+export default function Week({today,showFilm,expired,city,changeCity,calendar}:Props){
   const films=calendar.films.filter(f=>f.shows.length);
   const days=calendarDays(calendar);
   const venue=venues[city];
@@ -69,14 +70,14 @@ export default function Week({showFilm,expired,city,changeCity,calendar}:Props){
         <colgroup><col className="title-column"/>{days.map(day=><col key={day}/>)}</colgroup>
         <thead><tr>
           <th scope="col"><span><CalendarDays/>{rangeText(calendar,true)}</span></th>
-          {days.map(day=><th key={day} scope="col" aria-label={longDate(day)}><span className="day-name">{weekday(day)}</span><span className="day-short">{weekday(day).slice(0,3)}</span> <strong>{dayNumber(day)}</strong></th>)}
+          {days.map(day=><th key={day} scope="col" className={day<today?"past":undefined} aria-label={longDate(day)+(day<today?", date passée":"")}><span className="day-name">{weekday(day)}</span><span className="day-short">{weekday(day).slice(0,3)}</span> <strong>{dayNumber(day)}</strong></th>)}
         </tr></thead>
         <tbody>{films.map(film=>{
           const slots=days.map(date=>film.shows.filter(s=>showDate(s)===date));
           const rows=Math.max(...slots.map(s=>s.length));
           return <tr key={film.id} style={{"--slots":rows} as React.CSSProperties}>
             <th scope="row"><FilmBand film={film} onClick={()=>showFilm(film)}/></th>
-            {slots.map((shows,i)=><td key={i}>
+            {slots.map((shows,i)=><td key={i} className={days[i]<today?"past":undefined}>
               {shows.map(show=><button key={show.time} className="week-time" onClick={()=>showFilm(film,show)} disabled={expired(show)}
                 aria-label={film.title+", "+longDate(showDate(show))+" à "+show.time.replace(":","h")+", "+show.version+(film.tag?", "+film.tag:"")}>
                 <strong>{show.time.slice(0,2)}<i className="hour-divider">h</i>{show.time.slice(3)}</strong>
