@@ -64,9 +64,10 @@ export async function POST(req:Request){
   if(!owner) return error("Accès à la billetterie impossible.",403);
   const body=await req.json().catch(()=>null);
   if(new URL(req.url).searchParams.get("profile")==="1"){
-    try{await saveProfile(owner,body)}catch(e){return error(e instanceof ProfileError?e.message:"Impossible d’enregistrer le profil.")}
+    let existingProfile;
+    try{existingProfile=await saveProfile(owner,body)}catch(e){return error(e instanceof ProfileError?e.message:"Impossible d’enregistrer le profil.")}
     const {mode}=settings();
-    return reply({mode,member:await membership(owner,mode)});
+    return reply({mode,member:await membership(owner,mode),existingProfile});
   }
   const input=body as (Parameters<typeof calculate>[0] & {mode:Mode,id:string,revision?:number,expectedTotal?:number,network?:string,phoneNumber?:string,buyerData?:string})|null;
   if(!input||!validCity(input.city))return error("Ville invalide.");

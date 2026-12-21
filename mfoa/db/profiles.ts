@@ -11,6 +11,7 @@ import countries from "@/lib/countries.json";
 export class ProfileError extends Error {}
 const safeText=z.string().trim().min(1).max(60).regex(/^[^\u0000-\u001f\u007f<>]+$/);
 const input=z.object({
+  createOnly:z.boolean().optional(),
   email:z.string().trim().toLowerCase().email().max(254),
   profile:z.object({firstName:safeText,lastName:safeText,country:z.string().length(2),city:safeText,
     phone:z.string().regex(/^\+[0-9]{6,15}$/),subscribed:z.boolean()}).strict()
@@ -37,7 +38,14 @@ export async function saveProfile(owner:string,body:unknown){
   const fields={encrypted,subscribed:profile.subscribed,
     subscribedAt:previous?.subscribed===profile.subscribed?previous.subscribedAt:now,
     unsubscribe:previous?.subscribed===profile.subscribed?previous.unsubscribe:randomSecret()};
-  await db.insert(profiles).values({owner,joined:now,...fields}).onConflictDoUpdate({target:profiles.owner,set:fields});
+  const insert=db.insert(profiles).values({owner,joined:now,...fields});
+  // A second sign-up must never replace an existing profile or its consent.
+  if(result.data.createOnly){
+    const created=await insert.onConflictDoNothing().returning({owner:profiles.owner});
+    return created.length===0;
+  }
+  await insert.onConflictDoUpdate({target:profiles.owner,set:fields});
+  return false;
 }
 export async function membership(owner:string,mode:Mode):Promise<Membership>{
   const db=getDb();

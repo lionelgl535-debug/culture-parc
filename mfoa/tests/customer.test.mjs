@@ -143,7 +143,10 @@ test("Profil individuel, achat groupé, sixième séance, envois et désinscript
     return {status:res.status,...await res.json()};
   }
   assert.equal((await tickets("?profile=1",{profile,email},randomSecret())).status,400);
-  assert.equal((await tickets("?profile=1",{profile,email})).status,200);
+  assert.equal((await tickets("?profile=1",{profile,email,createOnly:true})).existingProfile,false);
+  const repeat=await tickets("?profile=1",{profile:{...profile,firstName:"Autre",subscribed:false},email,createOnly:true});
+  assert.equal(repeat.existingProfile,true);
+  assert.deepEqual(repeat.member.profile,profile);
   assert.deepEqual((await tickets("?profile=1")).member.profile,profile);
   assert.equal((await tickets("?profile=1",null,randomSecret())).member.profile,null);
   assert.ok(!sqlite.prepare("SELECT encrypted FROM customer_profiles").get().encrypted.includes("Kiala"));

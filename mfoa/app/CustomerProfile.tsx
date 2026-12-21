@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useState} from "react";
-import {Check,ChevronDown,Gift,MapPin} from "lucide-react";
+import {Check,ChevronDown,Gift,MapPin,Mail} from "lucide-react";
 import countries from "@/lib/countries.json";
 import {progress,type Membership,type Profile} from "@/lib/profile";
 import type {Mode} from "@/lib/programme";
@@ -8,7 +8,8 @@ import type {Mode} from "@/lib/programme";
 const flag=(iso:string)=>String.fromCodePoint(...Array.from(iso,c=>127397+c.charCodeAt(0)));
 const norm=(s:string)=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[-’']/g," ");
 
-export function ProfileForm({email,initial,busy,save}:{email:string,initial?:Profile|null,busy:boolean,save:(p:Profile)=>void}){
+type Registration={changeEmail:(email:string)=>void,error:string,back:()=>void};
+export function ProfileForm({email,initial,busy,save,registration}:{email:string,initial?:Profile|null,busy:boolean,save:(p:Profile)=>void,registration?:Registration}){
   const [country,setCountry]=useState(initial?.country??"CG"),[city,setCity]=useState(initial?.city??"");
   const [cities,setCities]=useState<string[]|null>(null),[expanded,setExpanded]=useState(false);
   const [limit,setLimit]=useState(60),[error,setError]=useState("");
@@ -26,22 +27,28 @@ export function ProfileForm({email,initial,busy,save}:{email:string,initial?:Pro
   const results=expanded&&cities?(query?cities.filter(c=>norm(c).includes(query)):cities):[];
   function select(value:string){setCity(value);setExpanded(false)}
   return <>
-    <h2 id="dialog-title">{initial?"Mon profil":"Bienvenue au cinéma"}</h2>
-    <p className="account-intro">Vos reçus porteront ce nom. Vos achats seront associés à <strong>{email}</strong>.</p>
+    <h2 id="dialog-title">{registration?"Créer mon compte":initial?"Mon profil":"Compléter mon profil"}</h2>
+    <p className="account-intro">{registration?"Un code de confirmation sera envoyé à votre adresse Gmail.":<>Vos reçus porteront ce nom. Vos achats seront associés à <strong>{email}</strong>.</>}</p>
     <form className="profile-form access-form" onSubmit={e=>{
       e.preventDefault();
+      if(busy)return;
       const fields=new FormData(e.currentTarget);
+      if(registration&&!/^[a-z0-9]+(?:\.[a-z0-9]+)*(?:\+[a-z0-9._-]+)?@gmail\.com$/i.test(email.trim()))return setError("Utilisez une adresse Gmail valide.");
       const firstName=String(fields.get("firstName")).trim(),lastName=String(fields.get("lastName")).trim();
       const local=phone.replace(/\D/g,"");
       if(!firstName||!lastName||!city.trim())return setError("Renseignez votre nom, votre prénom et votre ville.");
-      if(local.length<4||local.length+dial.length>16||(country==="CG"&&local.length!==9))
+      if(local.length+dial.length<7||local.length<4||local.length+dial.length>16||(country==="CG"&&local.length!==9))
         return setError(country==="CG"?"Entrez les 9 chiffres de votre numéro, zéro initial inclus.":"Vérifiez votre numéro de téléphone.");
       setError("");save({firstName,lastName,country,city:city.trim(),phone:dial+local,subscribed:fields.has("subscribed")});
     }}>
+      <fieldset disabled={busy}>
       <div className="names">
         <label>Nom<input name="lastName" autoComplete="family-name" defaultValue={initial?.lastName} maxLength={60} required/></label>
         <label>Prénom<input name="firstName" autoComplete="given-name" defaultValue={initial?.firstName} maxLength={60} required/></label>
       </div>
+      {registration&&<><label htmlFor="client-email">Adresse Gmail</label>
+        <input id="client-email" type="email" autoComplete="email" placeholder="vous@gmail.com" required maxLength={254}
+          value={email} onChange={e=>{registration.changeEmail(e.target.value);setError("")}}/></>}
       <label htmlFor="country">Pays</label>
       <select id="country" value={country} autoComplete="country" onChange={e=>{setCountry(e.target.value);select("");setPhone("");setError("")}}>
         {countries.map(c=><option key={c.iso} value={c.iso}>{flag(c.iso)}  {c.name}</option>)}
@@ -75,8 +82,10 @@ export function ProfileForm({email,initial,busy,save}:{email:string,initial?:Pro
           onChange={e=>{const v=e.target.value.trimStart().replace(/[^\d+\s.-]/g,"");setPhone(v.startsWith(dial)?v.slice(dial.length).trim():v)}}/>
       </div>
       <label className="subscription"><input type="checkbox" name="subscribed" defaultChecked={initial?.subscribed??false}/><span>Je souhaite recevoir le programme chaque semaine et une relance après 14 jours sans achat. Je peux me désinscrire à tout moment.</span></label>
-      {error&&<p role="alert" className="notice">{error}</p>}
-      <button className="primary full" disabled={busy}><Check/>{busy?"Enregistrement…":"Enregistrer mon profil"}</button>
+      </fieldset>
+      {(error||registration?.error)&&<p role="alert" className="notice">{error||registration?.error}</p>}
+      <button className="primary full" disabled={busy}>{busy?"Veuillez patienter…":registration?<><Mail/>Recevoir mon code</>:<><Check/>Enregistrer mon profil</>}</button>
+      {registration&&<button type="button" className="back" disabled={busy} onClick={registration.back}>Retour</button>}
       <small className="source">Villes adaptées de <a target="_blank" rel="noopener" href="https://www.geonames.org/">GeoNames</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></small>
     </form>
   </>

@@ -42,7 +42,7 @@ function deviceKey(customer:Customer|null){
 }
 async function request(key:string,query="",body?:unknown){
   const res=await fetch("/api/billets"+query,{cache:"no-store",method:body?"POST":"GET",headers:{"Content-Type":"application/json","X-Cinema-Key":key},body:body?JSON.stringify(body):undefined});
-  const data=await res.json().catch(()=>null) as {mode:Mode,member:Membership,ticket:Receipt,tickets:Receipt[],more:boolean,url?:string,error?:string}|null;
+  const data=await res.json().catch(()=>null) as {existingProfile?:boolean,mode:Mode,member:Membership,ticket:Receipt,tickets:Receipt[],more:boolean,url?:string,error?:string}|null;
   if(!res.ok||!data) throw new Error(data?.error||"La billetterie est temporairement indisponible.");
   return data;
 }
@@ -84,6 +84,8 @@ export default function Cinema({programmeActive=false,calendars}:{programmeActiv
   const [customer,setCustomer]=useState<Customer|null>(null),[more,setMore]=useState(false);
   const [member,setMember]=useState<Membership|null>(null);
   const [unsubscribe,setUnsubscribe]=useState("");
+  const [registration,setRegistration]=useState<Profile>();
+  const [welcome,setWelcome]=useState("");
   const profile=member?.profile;
   const [resume,setResume]=useState(false);
   const generation=useRef(0);
@@ -97,7 +99,7 @@ export default function Cinema({programmeActive=false,calendars}:{programmeActiv
   const filtered=(f:Film)=>f.shows.filter(s=>!day||s.day===day);
   const plain=(str:string)=>str.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
   const visible=films.filter(f=>filtered(f).length&&plain(f.title).includes(plain(term.trim())));
-  const open=(p:Panel|null)=>{if(!busy){if(!p){setPhone("");setBuyerName("")}setPanel(p);setMenu(false);setErr("")}};
+  const open=(p:Panel|null)=>{if(!busy){setWelcome("");if(!p){setPhone("");setBuyerName("")}setPanel(p);setMenu(false);setErr("")}};
   const failure=(e:unknown)=>setErr(e instanceof Error?e.message:"Connexion impossible. Veuillez réessayer.");
   function choose(f:Film,s?:Show){
     setPhone(profile?.country==="CG"?mobileNumber(profile.phone).formatted:"");setBuyerName(profile?fullName(profile):"");
@@ -110,7 +112,7 @@ export default function Cinema({programmeActive=false,calendars}:{programmeActiv
     setResume(fromCheckout);open("compte");
   }
   function logout(){
-    generation.current++;
+    generation.current++;setRegistration(undefined);setWelcome("");
     setMember(null);setResume(false);saveCustomer(null);setCustomer(null);setTickets([]);setReceipt(null);setMore(false);
     setBusy(false);setPanel(null);setPhone("");setBuyerName("");setErr("");setMenu(false);
     purchaseId.current="";
@@ -124,17 +126,21 @@ export default function Cinema({programmeActive=false,calendars}:{programmeActiv
     window.addEventListener("storage",otherTab);
     return ()=>{clearTimeout(timeout);window.removeEventListener("pageshow",check);window.removeEventListener("storage",otherTab)};
   },[customer]);
-  async function loadMember(c:Customer,action:"restore"|"checkout"|"history"|"refresh",save?:Profile){
+  async function loadMember(c:Customer,action:"restore"|"checkout"|"history"|"refresh",save?:Profile,createOnly=false){
     const attempt=generation.current;
     if(action!=="refresh")setBusy(true);
     setErr("");
     try{
-      const data=await request(deviceKey(c),"?profile=1",save?{email:c.email,profile:save}:undefined);
+      const data=await request(deviceKey(c),"?profile=1",save?{email:c.email,profile:save,createOnly}:undefined);
       if(attempt!==generation.current)return;
       const info=data.member.profile;
       setMember(data.member);setMode(data.mode);
       if(action==="refresh")return;
       if(!info){setResume(action==="checkout");setPanel("profil");return}
+      if(createOnly){
+        setRegistration(undefined);
+        setWelcome(data.existingProfile?"Vous avez déjà un compte. Vos informations ont été conservées.":"Votre compte a été créé. Bienvenue, "+info.firstName+" !");
+      }
       if(action==="checkout"){
         setBuyerName(fullName(info));
         if(info.country==="CG"&&mobileNumber(info.phone).msisdn)setPhone(mobileNumber(info.phone).formatted);
@@ -260,7 +266,7 @@ export default function Cinema({programmeActive=false,calendars}:{programmeActiv
         {calendar.revision===0&&<button className="back" onClick={()=>open("affiche")}><FileImage/>Voir le programme original</button>}</>}
       {panel==="affiche"&&<><h2 id="dialog-title">Programme de la semaine</h2><a href="/programme.jpeg" target="_blank" rel="noreferrer"><img className="original" src="/programme.jpeg" alt="Programme complet du 15 au 20 décembre. Ouvrir en pleine taille."/></a></>}
       {panel==="fiche"&&<FilmDetails city={city} film={film} index={index} select={setIndex} expired={expired} book={()=>{if(customer&&!profile){setResume(true);open("profil")}else open("choix")}}/>}
-      {panel==="profil"&&customer&&<ProfileForm email={customer.email} initial={profile} busy={busy} save={v=>loadMember(customer,resume?"checkout":"history",v)}/>}
+      {panel==="profil"&&customer&&<ProfileForm email={customer.email} initial={profile??registration} busy={busy} save={v=>loadMember(customer,resume?"checkout":"history",v,!!registration)}/>}
       {panel==="unsubscribe"&&<><h2 id="dialog-title">Préférences e-mail</h2>
         {unsubscribe?<><p className="muted">Ne plus recevoir les programmes et les relances de Culture Parc ? Vous continuerez à recevoir vos codes de connexion.</p>
           <button disabled={busy} className="primary full" onClick={async()=>{
@@ -272,11 +278,11 @@ export default function Cinema({programmeActive=false,calendars}:{programmeActiv
             }catch(e){failure(e)}finally{setBusy(false)}
           }}>Me désinscrire</button></>:<p role="status">Vous êtes désinscrit des programmes et des relances.</p>}
       </>}
-      {panel==="compte"&&<CustomerAccess busy={busy} setBusy={setBusy} back={resume?()=>open("choix"):undefined} onSuccess={c=>{
+      {panel==="compte"&&<CustomerAccess busy={busy} setBusy={setBusy} back={resume?()=>open("choix"):undefined} onSuccess={async(c,draft)=>{
         setTickets([]);setReceipt(null);setCustomer(c);
-        setMember(null);void loadMember(c,resume?"checkout":"history");
+        setMember(null);setRegistration(draft);await loadMember(c,resume?"checkout":"history",draft,!!draft);
       }}/>}
-      {panel==="choix"&&<><h2 id="dialog-title">Mes places</h2><Summary film={film} show={selected} city={city}/><button className="film-link" onClick={()=>open("fiche")}>Modifier la séance</button>
+      {panel==="choix"&&<><h2 id="dialog-title">Mes places</h2>{welcome&&<p role="status" className="account-intro">{welcome}</p>}<Summary film={film} show={selected} city={city}/><button className="film-link" onClick={()=>open("fiche")}>Modifier la séance</button>
         {customer?<p className="signed-as"><UserRound/>{customer.email}</p>:<button className="sign-prompt" onClick={()=>signIn(true)}><UserRound/><span><strong>Se connecter</strong> pour garder ce billet dans mon historique</span></button>}
         {categories(film).map(i=><div key={i} className="row"><span>{rates[i]}<small>{format(price[i])}{i===1?" · 3 à 11 ans":i===2?" · Sur justificatif":""}</small></span>
           <div className="stepper"><button aria-label={"Retirer "+rates[i]} disabled={!qty[i]} onClick={()=>change(i,-1)}><Minus/></button>{qty[i]}<button aria-label={"Ajouter "+rates[i]} disabled={total>=10} onClick={()=>change(i,1)}><Plus/></button></div>
@@ -312,6 +318,7 @@ export default function Cinema({programmeActive=false,calendars}:{programmeActiv
         <button className="back" disabled={busy} onClick={()=>open("choix")}><ChevronLeft/>Modifier ma sélection</button></>}
       {panel==="billets"&&<>
         <h2 id="dialog-title">Mes billets</h2>
+        {welcome&&<p role="status" className="account-intro">{welcome}</p>}
         {customer?<div className="account-card">
           <div><UserRound/><strong>{profile?fullName(profile):customer.email}</strong></div>
           {profile&&<p className="signed-as">{customer.email}</p>}

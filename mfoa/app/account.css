@@ -56,3 +56,7 @@
 .stamps span[data-on=true]{background:var(--gold);color:#191712;border:0}
 .stamps b{white-space:nowrap;font-size:.98rem}
 @media(max-width:390px){.profile-form .names{gap:8px}.loyalty{padding:12px}.loyalty strong{font-size:.92rem}.loyalty span{font-size:.8rem}}
+
+.access-options{display:grid;gap:12px}
+.access-options .outline svg{color:var(--gold)}
+.profile-form fieldset{border:0;margin:0;padding:0;min-width:0}
