@@ -26,3 +26,33 @@
 @media(max-width:380px){.top{gap:4px}.top .logo,.top .logo svg{width:90px}.top .actions{gap:2px}.top .wallet{padding-inline:9px;gap:5px}.history{flex-wrap:wrap}}
 .account-intro strong{color:var(--text);overflow-wrap:anywhere}
 .access-form #mail-code{font-size:1.6rem;letter-spacing:.38em;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
+.profile-form .names{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.names label{margin:0;min-width:0}
+.names input{margin-top:7px;font-weight:450}
+.profile-form select,.dial-field{width:100%;background:#222226;border:1px solid #47474e;border-radius:10px;min-height:48px;color:white;padding:0 12px;font:inherit}
+.dial-field,.profile-form .subscription,.loyalty>div,.loyalty strong,.stamps span,#city-list button{display:flex;align-items:center;gap:10px}
+.dial-field span{white-space:nowrap;border-right:1px solid #555;padding-right:12px;font-weight:650}
+.dial-field input{border:0;padding:0 4px;min-width:0}
+.profile-form .subscription{align-items:flex-start;cursor:pointer;color:#d0d0d7;font-size:.9rem;font-weight:450;line-height:1.45;margin-top:20px}
+.subscription input[type=checkbox]{width:19px;height:19px;flex-shrink:0;margin:2px 1px 0;min-height:0;accent-color:var(--gold)}
+.source{display:block;font-size:.75rem;color:var(--sub);text-align:center;margin-top:14px}
+.source a{text-decoration:underline}
+.city-picker{position:relative}
+.city-picker input{padding-right:42px}
+.city-picker>.iconbtn{position:absolute;right:4px;top:3px}
+#city-list{position:absolute;z-index:3;top:calc(100% + 4px);width:100%;max-height:195px;overflow:auto;background:#29292f;border:1px solid #515159;border-radius:10px;box-shadow:0 8px 20px #0006}
+#city-list button,#city-list p{width:100%;min-height:42px;text-align:left;padding:9px 12px;overflow-wrap:anywhere}
+#city-list button:hover,#city-list button:focus{background:#403524;color:var(--gold)}
+#city-list svg{color:var(--gold);width:16px}
+.account-card .profile-links{display:flex;flex-wrap:wrap;gap:0 18px;margin-top:5px}
+.account-card .profile-links button{padding-left:0}
+.account-card .profile-links button:first-child{color:var(--gold)}
+.loyalty{margin:16px 0;background:linear-gradient(125deg,#342919,#242120);border:1px solid #68512c;border-radius:14px;padding:15px}
+.loyalty>div{justify-content:space-between;gap:6px}
+.loyalty strong,.loyalty b,.discount{color:var(--gold)}
+.loyalty p{font-size:.89rem;color:#ded7cf;line-height:1.45}
+.stamps{margin:15px 0}
+.stamps span{border:1px dashed #947342;border-radius:50%;width:clamp(26px,7vw,35px);aspect-ratio:1;justify-content:center;font-size:.83rem}
+.stamps span[data-on=true]{background:var(--gold);color:#191712;border:0}
+.stamps b{white-space:nowrap;font-size:.98rem}
+@media(max-width:390px){.profile-form .names{gap:8px}.loyalty{padding:12px}.loyalty strong{font-size:.92rem}.loyalty span{font-size:.8rem}}

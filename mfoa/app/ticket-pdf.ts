@@ -69,7 +69,12 @@ export async function downloadTicket(ticket:Ticket,device:string){
     row+=32;
     box(left,row,right-left,1,grey);
   });
-  const top=row+29;
+  if(booking.discount){
+    text("Fidélité · 6e séance (–50 % sur une place)",left+10,row+16,10,true);
+    text("–"+format(booking.discount),right-10,row+16,11,true,ink,true);
+    row+=20;
+  }
+  const top=row+24;
   label(paid?"RÈGLEMENT":"RÈGLEMENT SIMULÉ",left,top);
   text(booking.operator??"Mobile Money",left,top+23,13,true);
   if(buyer)text(buyer.phone,left,top+43,11);
@@ -83,6 +88,7 @@ export async function downloadTicket(ticket:Ticket,device:string){
   text("Total payé",232,band+24,13,true);
   text(format(total),right-10,band+24,14,true,ink,true);
   for(let x=left;x<right;x+=8)box(x,527,4,1,muted);
+  if(buyer?.name)text("Acheteur : "+buyer.name,left,550,12,true,ink,false,265);
   label("CONTACT CINÉMA",left,571);
   text("+242 "+venue.phone,left,595,17,true);
   text(paid?"Présentez ce reçu à l’entrée de la salle.":"Ce reçu de simulation ne donne pas accès à la salle.",left,622,10);
@@ -97,6 +103,7 @@ export async function downloadTicket(ticket:Ticket,device:string){
     "Film : "+booking.title,
     "Séance : "+showDate(show).split("-").reverse().join("/")+" à "+show.time+" "+show.version,
     "Places : "+count,
+    booking.discount&&"Réduction fidélité : "+format(booking.discount),
     "Total payé : "+format(total).replace(/\s/g," "),
     "Réf. : "+id
   ].filter(Boolean).join("\n");

@@ -53,8 +53,11 @@ export function paymentBreakdown(subtotal:number){
   const fees=Math.round(subtotal*35/1000)+fixed;
   return {subtotal,fixed,fees};
 }
-export type Ticket={id:string,created:number,mode:Mode,status:"demo"|"pending"|"paid"|"failed"|"test",total:number,booking:{buyerData?:string,unitPrices?:number[],charges?:ReturnType<typeof paymentBreakdown>,operator?:string,city?:City,title:string,show:Show,qty:number[],count:number,poster:string,posterUrl?:string}};
-export function calculate(input:Purchase,catalogue?:Film[]){
+export type Ticket={id:string,created:number,mode:Mode,status:"demo"|"pending"|"paid"|"failed"|"test",total:number,booking:{discount?:number,buyerData?:string,unitPrices?:number[],charges?:ReturnType<typeof paymentBreakdown>,operator?:string,city?:City,title:string,show:Show,qty:number[],count:number,poster:string,posterUrl?:string}};
+export function sessionId(city:City,id:string,show:Show){
+  return JSON.stringify([city,id,showDate(show),show.time]);
+}
+export function calculate(input:Purchase,catalogue?:Film[],reward=false){
   if(!validCity(input.city)) return null;
   const f=(catalogue??programmes[input.city]).find(f=>f.id===input.film);
   const {qty,show}=input;
@@ -63,8 +66,9 @@ export function calculate(input:Purchase,catalogue?:Film[]){
   if(qty.some((n,i)=>!Number.isInteger(n) || n<0 || n>10 || (n>0&&!allowed.includes(i)))) return null;
   const count=qty.reduce((n,x)=>n+x,0);
   if(count<1||count>10) return null;
-  const charges=paymentBreakdown(qty.reduce((n,x,i)=>n+x*price[i],0));
-  return {total:charges.subtotal+charges.fees,booking:{charges,unitPrices:price,city:input.city,title:f.title,show:f.shows[show],qty,count,poster:f.id,posterUrl:f.poster}};
+  const discount=reward?Math.max(...qty.map((n,i)=>n?price[i]:0))/2:0;
+  const charges=paymentBreakdown(qty.reduce((n,x,i)=>n+x*price[i],0)-discount);
+  return {total:charges.subtotal+charges.fees,booking:{discount,charges,unitPrices:price,city:input.city,title:f.title,show:f.shows[show],qty,count,poster:f.id,posterUrl:f.poster}};
 }
 
 export type Calendar={from:string,to:string,revision:number,films:Film[]};

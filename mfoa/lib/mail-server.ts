@@ -39,12 +39,15 @@ export async function mailConfig():Promise<MailConfig|null>{
 export async function deliver(config:MailConfig,email:string,code:string,check=false){
   return callRelay(config,email,code,check?"test":"login");
 }
-async function callRelay(config:MailConfig,email:string,code:string,kind:"test"|"login"|"ready"){
+export async function sendCampaign(config:MailConfig,email:string,kind:"weekly"|"reminder",message:string){
+  return callRelay(config,email,"000000",kind,message);
+}
+async function callRelay(config:MailConfig,email:string,code:string,kind:"test"|"login"|"ready"|"weekly"|"reminder",message?:string){
   const stamp=Date.now(),nonce=randomSecret();
-  const signature=await sign(config.secret,[stamp,nonce,email,code,kind].join("|"));
+  const signature=await sign(config.secret,[stamp,nonce,email,code,kind].join("|")+(message?"|"+message:""));
   const signal=AbortSignal.timeout(20000);
   let res=await fetch(config.url,{method:"POST",headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({stamp,nonce,email,code,kind,signature}),redirect:"manual",signal});
+    body:JSON.stringify({stamp,nonce,email,code,kind,signature,message}),redirect:"manual",signal});
   // Apps Script ContentService redirects to a one-time Google-hosted result.
   if(res.status===302||res.status===303){
     const url=new URL(res.headers.get("Location")||"");
@@ -53,5 +56,7 @@ async function callRelay(config:MailConfig,email:string,code:string,kind:"test"|
     res=await fetch(url,{method:"GET",redirect:"manual",signal});
   }
   const expected=(kind==="ready"?"ready:":"sent:")+nonce;
-  if(!res.ok||await res.text()!==expected)throw Error("Envoi impossible");
+  const answer=await res.text();
+  if(answer==="quota")throw Error("quota");
+  if(!res.ok||answer!==expected)throw Error("Envoi impossible");
 }

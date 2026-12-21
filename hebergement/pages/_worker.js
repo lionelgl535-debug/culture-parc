@@ -27,7 +27,7 @@ export default {
     }
     const tickets = path === "/api/billets";
     const account = path === "/api/compte";
-    const asset = publicFiles.has(path) ||
+    const asset = publicFiles.has(path) || /^\/villes\/[A-Z]{2}\.json$/.test(path) ||
       /^\/(?:_next\/static|posters|bandeaux)\/[\w./-]+$/.test(path);
     if (!pages.has(path) && !asset && !tickets && !account && path !== "/api/affiches") return refuse(404);
     if (account && (read || url.search)) return refuse(405);

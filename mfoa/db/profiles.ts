@@ -1,0 +1,61 @@
+import {and,eq} from "drizzle-orm";
+import {z} from "zod";
+import {getDb} from "./index";
+import {profiles,orders,customerWallets} from "./schema";
+import {hash,protect,reveal,randomSecret} from "@/lib/mail-crypto";
+import {master} from "@/lib/mail-server";
+import type {Membership,Profile} from "@/lib/profile";
+import {sessionId,type Ticket,type Mode} from "@/lib/programme";
+import countries from "@/lib/countries.json";
+
+export class ProfileError extends Error {}
+const safeText=z.string().trim().min(1).max(60).regex(/^[^\u0000-\u001f\u007f<>]+$/);
+const input=z.object({
+  email:z.string().trim().toLowerCase().email().max(254),
+  profile:z.object({firstName:safeText,lastName:safeText,country:z.string().length(2),city:safeText,
+    phone:z.string().regex(/^\+[0-9]{6,15}$/),subscribed:z.boolean()}).strict()
+});
+export type Stored=Profile&{email:string};
+export async function readProfile(row:typeof profiles.$inferSelect):Promise<Stored>{
+  return {...JSON.parse(await reveal(master(),"profile:"+row.owner,row.encrypted)),subscribed:row.subscribed};
+}
+export async function saveProfile(owner:string,body:unknown){
+  const result=input.safeParse(body);
+  if(!result.success)throw new ProfileError("Vérifiez vos coordonnées.");
+  const {email,profile}=result.data;
+  const country=countries.find(c=>c.iso===profile.country);
+  if(!country||!profile.phone.startsWith(country.dial)||profile.phone.length<country.dial.length+4||
+    (country.iso==="CG"&&profile.phone.length!==13))throw new ProfileError("Vérifiez l’indicatif et le numéro de téléphone.");
+  const account=await hash("culture-parc:wallet:v1:"+email);
+  const db=getDb();
+  const [wallet]=await db.select().from(customerWallets).where(eq(customerWallets.account,account));
+  if(!wallet||wallet.verifier!=="gmail-v2"||await hash(await reveal(master(),"wallet:"+account,wallet.sealed))!==owner)
+    throw new ProfileError("Reconnectez-vous pour enregistrer ce profil.");
+  const [previous]=await db.select().from(profiles).where(eq(profiles.owner,owner));
+  const now=Date.now();
+  const encrypted=await protect(master(),"profile:"+owner,JSON.stringify({...profile,email}));
+  const fields={encrypted,subscribed:profile.subscribed,
+    subscribedAt:previous?.subscribed===profile.subscribed?previous.subscribedAt:now,
+    unsubscribe:previous?.subscribed===profile.subscribed?previous.unsubscribe:randomSecret()};
+  await db.insert(profiles).values({owner,joined:now,...fields}).onConflictDoUpdate({target:profiles.owner,set:fields});
+}
+export async function membership(owner:string,mode:Mode):Promise<Membership>{
+  const db=getDb();
+  const [row]=await db.select().from(profiles).where(eq(profiles.owner,owner));
+  const empty={profile:null,purchases:0,visits:[],rewards:0,pending:false};
+  if(!row)return empty;
+  const {email:_,...profile}=await readProfile(row);
+  const records=await db.select({booking:orders.booking,status:orders.status,reward:orders.reward}).from(orders)
+    .where(and(eq(orders.owner,owner),eq(orders.mode,mode)));
+  const visits=new Set<string>();
+  let rewards=0,purchases=0,pending=false;
+  for(const record of records){
+    if(record.status==="pending"&&record.reward!==null)pending=true;
+    if(record.status!==(mode==="demo"?"demo":mode==="sandbox"?"test":"paid"))continue;
+    const entry=JSON.parse(record.booking) as Ticket["booking"];
+    visits.add(sessionId(entry.city??"bz",entry.poster,entry.show));
+    purchases++;
+    if(record.reward!==null)rewards++;
+  }
+  return {profile,visits:[...visits],purchases,rewards,pending};
+}

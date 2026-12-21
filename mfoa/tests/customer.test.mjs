@@ -21,12 +21,17 @@ const env={CUSTOMER_MASTER:randomSecret()};
 globalThis.testDb=db;
 globalThis.testEnv=env;
 const hooks=registerHooks({resolve(id,context,next){
-  if(id==="@/db")return {shortCircuit:true,url:"data:text/javascript,export const getDb=()=>globalThis.testDb"};
+  if(id==="@/lib/countries.json")return {shortCircuit:true,url:"data:text/javascript,export default "+encodeURIComponent(readFileSync("./lib/countries.json","utf8"))};
+  if(id!=="./index"&&id.startsWith("./")&&context.parentURL?.endsWith(".ts")&&!id.endsWith(".ts"))return {shortCircuit:true,url:new URL(id+".ts",context.parentURL).href};
+  if(id==="@/db"||id==="./index")return {shortCircuit:true,url:"data:text/javascript,export const getDb=()=>globalThis.testDb"};
   if(id==="cloudflare:workers")return {shortCircuit:true,url:"data:text/javascript,export const env=globalThis.testEnv"};
   if(id.startsWith("@/"))return {shortCircuit:true,url:new URL("../"+id.slice(2)+".ts",import.meta.url).href};
   return next(id,context);
 }});
 const {POST}=await import("../app/api/compte/route.ts");
+const ticketApi=await import("../app/api/billets/route.ts");
+const {campaignBatch}=await import("../db/campaigns.ts");
+const {readBuyer}=await import("../lib/receipt.ts");
 hooks.deregister();
 const email="test.client@gmail.com";
 async function api(data){
@@ -124,4 +129,48 @@ test("Migration avec le mot de passe Culture Parc puis reconnexion par code seul
   assert.equal((await unlockOld(email,password,result)).key,key.toString("hex"));
   const next=await api({action:"send",email});
   assert.equal((await api({action:"verify",nonce:next.nonce,email,code:lastCode()})).key,key.toString("hex"));
+});
+
+test("Profil individuel, achat groupé, sixième séance, envois et désinscription",async t=>{
+  fakeGoogle(t);
+  const email="profil@gmail.com",first=await api({action:"send",email});
+  const {key}=await api({action:"verify",email,nonce:first.nonce,code:lastCode()});
+  const profile={firstName:"Marie",lastName:"Kiala",country:"CG",city:"Brazzaville",phone:"+242060000000",subscribed:true};
+  async function tickets(path,body,access=key){
+    const req=new Request("https://cinema.test/api/billets"+path,{headers:{"X-Cinema-Key":access,"Content-Type":"application/json"},
+      method:body?"POST":"GET",body:body?JSON.stringify(body):undefined});
+    const res=await (body?ticketApi.POST:ticketApi.GET)(req);
+    return {status:res.status,...await res.json()};
+  }
+  assert.equal((await tickets("?profile=1",{profile,email},randomSecret())).status,400);
+  assert.equal((await tickets("?profile=1",{profile,email})).status,200);
+  assert.deepEqual((await tickets("?profile=1")).member.profile,profile);
+  assert.equal((await tickets("?profile=1",null,randomSecret())).member.profile,null);
+  assert.ok(!sqlite.prepare("SELECT encrypted FROM customer_profiles").get().encrypted.includes("Kiala"));
+  const purchase=(show,expectedTotal)=>tickets("",{city:"bz",show,film:"avengers",mode:"demo",qty:[0,0,0,2,0],
+    network:"mtn",expectedTotal,id:crypto.randomUUID()});
+  for(const show of [0,0,1,2,3,4])assert.equal((await purchase(show,10400)).status,200);
+  const before=(await tickets("?profile=1")).member;
+  assert.equal(before.purchases,6);assert.equal(before.visits.length,5);
+  assert.equal((await purchase(5,10400)).status,409);
+  const pair=await Promise.all([purchase(5,7813),purchase(5,7813)]);
+  const {ticket}=pair.find(x=>x.status===200);
+  assert.equal(pair.filter(p=>p.status===200).length,1);
+  assert.equal(ticket.booking.discount,2500);
+  assert.equal(ticket.booking.charges.fees,313);
+  assert.equal((await readBuyer(ticket.booking.buyerData,key,ticket.id)).name,"Marie Kiala");
+  assert.equal((await tickets("?profile=1")).member.rewards,1);
+  const time=Date.parse("2026-12-15T08:00:00Z");
+  sqlite.prepare("UPDATE customer_profiles SET subscribed_at=?").run(time-13*86400000);
+  assert.equal((await campaignBatch(time)).sent,1);
+  assert.match(sent.at(-1).body,/Avengers/);
+  assert.match(sent.at(-1).subject,/affiche/);
+  assert.equal((await campaignBatch(time)).sent,0);
+  assert.equal((await campaignBatch(time+86400000)).sent,1);
+  assert.match(sent.at(-1).subject,/Envie/);
+  assert.equal((await campaignBatch(time+2*86400000)).sent,0);
+  const token=sent.at(-1).body.split("desabonnement=")[1];
+  assert.equal((await api({action:"unsubscribe",token})).status,200);
+  assert.equal((await tickets("?profile=1")).member.profile.subscribed,false);
+  assert.equal((await campaignBatch(time+22*86400000)).sent,0);
 });

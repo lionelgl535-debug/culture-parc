@@ -28,6 +28,22 @@ Avant l’activation, les inscriptions sont suspendues et les clients existants 
 
 La migration `0003_mail_codes` ajoute les demandes de vérification et la configuration d’envoi. Le secret serveur `CUSTOMER_MASTER` doit être une valeur aléatoire de 32 octets encodée en hexadécimal, distincte des secrets de gestion. Conserver cette valeur de façon durable. La modifier sans rechiffrer la configuration et les clés des clients rendrait les historiques inaccessibles. Aucun code, mot de passe ou adresse Gmail en clair n’est conservé en base par la billetterie.
 
+### Profil, reçus et fidélité
+
+La migration `0004_customer_profiles` conserve le profil chiffré avec le secret serveur et l’identifiant du portefeuille. La fiche se modifie depuis « Mes billets ». Le nom du reçu est figé au paiement. Seuls les numéros compatibles avec le paiement Mobile Money congolais préremplissent le formulaire de règlement.
+
+Les achats confirmés sont comptés par compte et par mode. Plusieurs billets ou achats pour le même film, dans la même salle, à la même date et heure comptent pour une séance. Après cinq séances distinctes, la sixième bénéficie de 50 % sur la place la plus chère. Les frais sont recalculés après remise. Une réservation de remise en attente empêche le double usage et est libérée en cas d’échec du paiement. Aucune présence physique en salle n’est mesurée.
+
+### Abonnements
+
+Le compte qui accepte l’abonnement reçoit le programme disponible une fois par semaine civile, avec les séances des sept prochains jours. Aucun programme périmé n’est envoyé. La relance est unique après 14 jours sans achat réel, à compter de l’abonnement ou du dernier achat confirmé. Si les deux messages sont dus ensemble, ils sont regroupés. Désinscription par lien avec confirmation ou depuis le profil. Les codes de connexion restent disponibles.
+
+Chaque matin, le site privé de gestion appelle la diffusion par lots de trois au moyen de la liaison serveur signée. Le script Google réserve les vingt derniers envois du quota quotidien aux codes de connexion. En cas de réponse incertaine, vérifier le statut « unconfirmed » avant toute intervention pour éviter un double envoi. Les journaux ne contiennent ni le corps du message ni l’adresse du destinataire.
+
+### Sources géographiques
+
+Les fichiers de villes par pays regroupent les noms sans doublons de [cities.json](https://github.com/lutangar/cities.json), issus de [GeoNames](https://www.geonames.org/) sous [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), complétés par les capitales et des localités congolaises. La saisie libre prend en charge les lieux absents. Les noms français viennent de Intl.DisplayNames et les indicatifs des métadonnées de [libphonenumber-js](https://github.com/catamphetamine/libphonenumber-js).
+
 Les commandes sont conservées en D1. Le navigateur transmet la séance et les quantités. Le serveur détermine le montant en XAF. Il autorise uniquement les catégories prévues pour chaque film. La limite est fixée à dix entrées par commande.
 
 ### Frais et tickets

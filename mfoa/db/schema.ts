@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer, index } from "drizzle-orm/sqlite-core";
+import { sqliteTable, text, integer, index, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 export const orders = sqliteTable("orders", {
   id: text("id").primaryKey(),
@@ -8,7 +8,8 @@ export const orders = sqliteTable("orders", {
   created: integer("created").notNull(),
   total: integer("total").notNull(),
   booking: text("booking").notNull(),
-}, t => [index("orders_owner").on(t.owner,t.created)]);
+  reward: integer("reward"),
+}, t => [index("orders_owner").on(t.owner,t.created),uniqueIndex("orders_reward").on(t.owner,t.mode,t.reward)]);
 
 export const schedules = sqliteTable("schedules", {
   city: text("city").primaryKey(),
@@ -45,3 +46,17 @@ export const mailSettings = sqliteTable("mail_settings",{
   id:integer("id").primaryKey(),
   encrypted:text("encrypted").notNull(),
 });
+
+export const profiles=sqliteTable("customer_profiles",{
+  owner:text("owner").primaryKey(),
+  encrypted:text("encrypted").notNull(),
+  subscribed:integer("subscribed",{mode:"boolean"}).notNull(),
+  joined:integer("joined").notNull(),
+  subscribedAt:integer("subscribed_at").notNull(),
+  unsubscribe:text("unsubscribe").notNull().unique(),
+});
+export const deliveries=sqliteTable("customer_deliveries",{
+  id:text("id").primaryKey(),
+  sent:integer("sent").notNull(),
+  state:text("state").notNull(),
+},t=>[index("deliveries_sent").on(t.sent)]);

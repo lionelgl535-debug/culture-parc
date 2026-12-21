@@ -29,6 +29,13 @@
       "when": 1797608307110,
       "tag": "0003_mail_codes",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1797842005851,
+      "tag": "0004_customer_profiles",
+      "breakpoints": true
     }
   ]
 }

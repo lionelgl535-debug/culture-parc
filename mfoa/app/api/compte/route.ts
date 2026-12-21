@@ -1,5 +1,5 @@
 import {getDb} from "@/db";
-import {customerWallets,mailChallenges,walletAttempts} from "@/db/schema";
+import {customerWallets,mailChallenges,walletAttempts,profiles} from "@/db/schema";
 import {and,eq,gt,lt,sql} from "drizzle-orm";
 import {z} from "zod";
 import {hash,sign,protect,reveal,newCode,randomSecret} from "@/lib/mail-crypto";
@@ -30,6 +30,13 @@ export async function POST(req:Request){
   if(req.headers.get("content-type")?.split(";")[0]!=="application/json"||Number(req.headers.get("content-length"))>1024)
     return failure("Requête invalide.");
   const body=await req.json().catch(()=>null) as {action?:string}|null;
+  if(body?.action==="unsubscribe"){
+    const link=z.object({token:z.string().regex(/^[a-f0-9]{64}$/)}).safeParse(body);
+    if(!link.success)return failure("Lien invalide.");
+    const removed=await getDb().update(profiles).set({subscribed:false})
+      .where(eq(profiles.unsubscribe,link.data.token)).returning({ok:profiles.subscribed});
+    return removed.length?reply({success:true}):failure("Lien invalide.");
+  }
   if(body?.action==="status"){
     return reply({active:Boolean(await mailConfig())});
   }
