@@ -28,3 +28,12 @@ export function purchaseTime(timestamp:number){
   const time=new Intl.DateTimeFormat("fr-FR",{...options,timeStyle:"medium"}).format(timestamp);
   return date+" à "+time+" (UTC+1)";
 }
+
+// The public gateway forwards checkout to the cinema host. Return to the same
+// browser storage as the purchase, without accepting arbitrary redirect URLs.
+export function paymentReturnUrl(requestUrl:string,requestedOrigin:unknown,id:string){
+  const publicSite="https://culture-parc-yano.pages.dev";
+  const target=new URL("/",requestedOrigin===publicSite?publicSite:requestUrl);
+  target.searchParams.set("billet",id);
+  return target.href;
+}

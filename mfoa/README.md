@@ -54,7 +54,7 @@ Les commandes sont conservées en D1. Le navigateur transmet la séance et les q
 
 Le forfait s’applique une fois par commande. Les frais représentent 3,5 % du sous-total, arrondis au franc le plus proche (un demi-franc est arrondi vers le haut), plus 50 FCFA jusqu’à 10 000 FCFA inclus ou 100 FCFA au-delà. Le serveur recalcule le tarif, vérifie le total présenté au client et transmet le total frais compris au prestataire. Les commandes déjà enregistrées gardent leur montant d’origine.
 
-Après confirmation ou simulation, le bouton « Télécharger mon reçu PDF » génère le fichier dans le navigateur. Il est aussi disponible en ouvrant la commande dans « Mes billets ». Le reçu d’essai indique le total de la simulation et précise qu’aucun débit n’a eu lieu.
+Après confirmation ou simulation, le navigateur prépare le reçu et lance son téléchargement, avec ou sans compte. Le bouton « Télécharger mon reçu PDF » reste accessible si le navigateur bloque le téléchargement automatique. Depuis « Mes billets », le client peut le télécharger de nouveau. Les achats invités restent accessibles dans le navigateur et sur le domaine utilisés pour le paiement tant que les données locales sont conservées. Le reçu d’essai indique le total de la simulation et précise qu’aucun débit n’a eu lieu.
 
 Le QR code affiche en clair le nom facultatif, le numéro de téléphone, l’opérateur, la date et l’heure de création de la commande à Brazzaville ainsi que les détails de la séance et du paiement. Le client en est informé avant confirmation. Les anciennes commandes gardent uniquement les informations disponibles à la date d’achat. Pour le contrôle à l’entrée, le cinéma doit vérifier le statut et l’utilisation du billet dans son système.
 

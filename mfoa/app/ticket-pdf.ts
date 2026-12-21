@@ -3,7 +3,7 @@ import QRCode from "qrcode";
 import {purchaseTime,readBuyer} from "@/lib/receipt";
 import {longDate,showDate,format,price,rates,venues,type Ticket} from "@/lib/programme";
 
-export async function downloadTicket(ticket:Ticket,device:string){
+export async function createReceiptFile(ticket:Ticket,device:string){
   if(!["paid","demo","test"].includes(ticket.status))throw Error("Billet indisponible");
   const {booking,id,created,total}=ticket;
   const {show,charges,count,qty}=booking;
@@ -110,12 +110,8 @@ export async function downloadTicket(ticket:Ticket,device:string){
   const qr=await QRCode.toDataURL(details,{errorCorrectionLevel:"M",margin:4,scale:8});
   page.drawImage(await doc.embedPng(qr),{x:right-133,y:h-675,width:140,height:140});
   const bytes=await doc.save();
-  const url=URL.createObjectURL(new Blob([new Uint8Array(bytes)],{type:"application/pdf"}));
-  const link=document.createElement("a");
-  link.href=url;
-  link.download="Recu-Culture-Parc-"+(paid?"":"DEMO-")+id+".pdf";
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(()=>URL.revokeObjectURL(url),60000);
+  return {
+    blob:new Blob([new Uint8Array(bytes)],{type:"application/pdf"}),
+    name:"Recu-Culture-Parc-"+(paid?"":"DEMO-")+id+".pdf"
+  };
 }

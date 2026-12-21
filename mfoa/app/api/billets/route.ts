@@ -4,7 +4,7 @@ import { validCity, calculate, sessionId, start, type Mode, type Ticket } from "
 import { mobileNumber, operators } from "@/lib/mobile-money";
 import {membership,saveProfile,ProfileError} from "@/db/profiles";
 import {hasReward,fullName} from "@/lib/profile";
-import {sealBuyer,readBuyer} from "@/lib/receipt";
+import {paymentReturnUrl,sealBuyer,readBuyer} from "@/lib/receipt";
 import { orders } from "@/db/schema";
 import { getDb } from "@/db";
 import { and, desc, eq } from "drizzle-orm";
@@ -48,7 +48,7 @@ export async function POST(req:Request){
     const {mode}=settings();
     return reply({mode,member:await membership(owner,mode),existingProfile});
   }
-  const input=body as (Parameters<typeof calculate>[0] & {mode:Mode,id:string,revision?:number,expectedTotal?:number,network?:string,phoneNumber?:string,buyerData?:string})|null;
+  const input=body as (Parameters<typeof calculate>[0] & {mode:Mode,id:string,revision?:number,expectedTotal?:number,returnOrigin?:string,network?:string,phoneNumber?:string,buyerData?:string})|null;
   if(!input||!validCity(input.city))return error("Ville invalide.");
   const calendar=await calendarFor(input.city);
   if((input.revision??0)!==calendar.revision)return error("Le programme a changé. Rechargez la page et choisissez à nouveau votre séance.",409);
@@ -86,7 +86,7 @@ export async function POST(req:Request){
   if(mode==="demo") return reply({ticket:ticket(row)});
   try{
     const result=await provider("/paymentpage",{
-      depositId:row.id,phoneNumber:msisdn,returnUrl:new URL("/?billet="+row.id,req.url).href,language:"FR",country:"COG",
+      depositId:row.id,phoneNumber:msisdn,returnUrl:paymentReturnUrl(req.url,input.returnOrigin,row.id),language:"FR",country:"COG",
       amountDetails:{amount:String(row.total),currency:"XAF"},customerMessage:"Culture Parc Mfoa",reason:"Billets de cinema"
     });
     if(!result.redirectUrl||new URL(result.redirectUrl).protocol!=="https:") throw Error("Payment page unavailable");

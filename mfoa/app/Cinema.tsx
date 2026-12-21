@@ -46,6 +46,48 @@ async function request(key:string,query="",body?:unknown){
   if(!res.ok||!data) throw new Error(data?.error||"La billetterie est temporairement indisponible.");
   return data;
 }
+const pendingReceipt="mfoa-receipt-return";
+function ReceiptDownload({ticket,customer,automatic}:{ticket:Receipt,customer:Customer|null,automatic:boolean}){
+  const [file,setFile]=useState<{url:string,name:string}>();
+  const [error,setError]=useState(false),[retry,setRetry]=useState(0);
+  const link=useRef<HTMLAnchorElement>(null);
+  const triggered=useRef(false);
+  useEffect(()=>{
+    let disposed=false,url="";
+    async function prepare(){
+      try{
+        const {createReceiptFile}=await import("./ticket-pdf");
+        if(disposed)return;
+        const pdf=await createReceiptFile(ticket,deviceKey(customer));
+        if(disposed)return;
+        url=URL.createObjectURL(pdf.blob);
+        setFile({url,name:pdf.name});
+      }catch{if(!disposed)setError(true)}
+    }
+    void prepare();
+    return ()=>{disposed=true;if(url)URL.revokeObjectURL(url)};
+  },[ticket,customer,retry]);
+  useEffect(()=>{
+    if(!file||triggered.current||!link.current)return;
+    let returning=false;
+    try{
+      returning=sessionStorage.getItem(pendingReceipt)===ticket.id;
+      if(returning)sessionStorage.removeItem(pendingReceipt);
+    }catch{}
+    if(automatic||returning){
+      triggered.current=true;
+      link.current.click();
+    }
+  },[file,automatic,ticket.id]);
+  return <>
+    {file?<a ref={link} className="primary full" href={file.url} download={file.name}><Download/>Télécharger mon reçu PDF</a>
+      :error?<><p className="notice" role="alert">Le reçu n’a pas pu être préparé. Votre achat est enregistré.</p>
+        <button className="primary full" onClick={()=>{setError(false);setRetry(n=>n+1)}}><RotateCw/>Réessayer</button></>
+      :<button className="primary full" disabled>Préparation du PDF…</button>}
+    <p className="muted receipt-hint">{customer?"Votre reçu reste disponible dans « Mes billets ».":"Sans compte, retrouvez votre reçu dans « Mes billets » sur ce navigateur."}</p>
+  </>;
+}
+
 function Summary({film,show,city}:{film:Pick<Film,"id"|"title"|"poster">,show:Show,city:City}){
   return <div className="summary">
     <img alt="" src={posterFor(film)}/>
@@ -116,6 +158,7 @@ export default function Cinema({programmeActive=false,calendars,initialDay}:{pro
   const generation=useRef(0);
   const wallet=mobileNumber(phone);
   const purchaseId=useRef("");
+  const [automaticReceipt,setAutomaticReceipt]=useState(false);
   const reward=member&&film.shows[index]&&hasReward(member,sessionId(city,film.id,film.shows[index]));
   const quote=calculate({city,film:film.id,show:index,qty},films,!!reward);
   const total=qty.reduce((n,x)=>n+x,0);
@@ -188,7 +231,7 @@ export default function Cinema({programmeActive=false,calendars,initialDay}:{pro
       if(attempt!==generation.current)return;
       setMode(result.mode);
       if(owner)void loadMember(owner,"refresh");
-      if(id){setReceipt(result.ticket);setPanel("recu")}
+      if(id){setAutomaticReceipt(false);setReceipt(result.ticket);setPanel("recu")}
       else{
         setMore(result.more);
         setTickets(append?[...tickets,...result.tickets]:result.tickets);
@@ -215,21 +258,15 @@ export default function Cinema({programmeActive=false,calendars,initialDay}:{pro
     try{
       const key=deviceKey(customer),attempt=generation.current;
       const buyerData=await sealBuyer({name:buyerName.trim().replace(/\s+/g," "),phone:wallet.formatted},key,purchaseId.current);
-      const result=await request(key,"",{city,revision:calendar.revision,buyerData,film:film.id,show:index,qty,mode,id:purchaseId.current,expectedTotal:quote.total,...(mode==="demo"?{network:wallet.network}:{phoneNumber:wallet.msisdn})});
+      const result=await request(key,"",{city,revision:calendar.revision,buyerData,film:film.id,show:index,qty,mode,id:purchaseId.current,returnOrigin:location.origin,expectedTotal:quote.total,...(mode==="demo"?{network:wallet.network}:{phoneNumber:wallet.msisdn})});
       if(attempt!==generation.current)return;
-      if(result.url){window.location.assign(result.url);return}
+      if(result.url){
+        try{sessionStorage.setItem(pendingReceipt,purchaseId.current)}catch{}
+        window.location.assign(result.url);return;
+      }
       if(customer)void loadMember(customer,"refresh");
-      setPhone("");setBuyerName("");setReceipt(result.ticket);setPanel("recu");
+      setPhone("");setBuyerName("");setAutomaticReceipt(true);setReceipt(result.ticket);setPanel("recu");
     }catch(e){failure(e)}finally{setBusy(false)}
-  }
-  async function download(ticket:Receipt){
-    setBusy(true);setErr("");
-    try{
-      const {downloadTicket}=await import("./ticket-pdf");
-      await downloadTicket(ticket,deviceKey(customer));
-    }catch{
-      setErr("Téléchargement impossible. Réessayez depuis « Mes billets ».");
-    }finally{setBusy(false)}
   }
   const change=(i:number,n:number)=>setQty(qty.map((q,j)=>j===i?q+n:q));
   const accountButton=<button className={"account-link"+(customer?" connected":"")} aria-label={customer?"Mon compte":"Se connecter"} onClick={()=>customer?loadTickets():signIn()}><UserRound/><span>{customer?"Mon compte":"Se connecter"}</span></button>;
@@ -370,7 +407,7 @@ export default function Cinema({programmeActive=false,calendars,initialDay}:{pro
         </>:<div className="receipt-success">
           <div className="receipt-check"><Check aria-hidden="true"/></div>
           <h2 id="dialog-title">{receipt.status==="paid"?"Paiement réussi":"Paiement simulé avec succès"}</h2>
-          <button className="primary full" disabled={busy} onClick={()=>download(receipt)}><Download/>{busy?"Préparation du PDF…":"Télécharger mon reçu PDF"}</button>
+          <ReceiptDownload key={receipt.id} ticket={receipt} customer={customer} automatic={automaticReceipt}/>
         </div>}
         <button className="back" disabled={busy} onClick={()=>loadTickets()}>Tous mes billets</button>
       </>}

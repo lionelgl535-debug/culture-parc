@@ -195,6 +195,7 @@ dialog *{background:white!important;color:black!important}.notice{border:2px sol
 .receipt-check{display:grid;place-items:center;width:76px;height:76px;border-radius:50%;margin:0 auto 20px;background:#dff6ec;color:#00855a}
 .receipt-check .lucide{width:38px;height:38px;stroke-width:3}
 .receipt-success h2{margin:0 auto 28px;font-size:clamp(1.28rem,5.2vw,1.65rem);line-height:1.2;text-wrap:balance}
+.receipt-hint{font-size:.875rem;margin:14px auto 0;max-width:36ch}
 .receipt-success+.back{margin-top:12px}
 
 /* Keep uploaded artwork visible in every poster frame. */
