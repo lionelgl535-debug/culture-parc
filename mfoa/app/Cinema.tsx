@@ -17,7 +17,7 @@ const showTime=(s:Show)=>s.time.replace(":","h");
 const dateTime=(s:Show)=>longDate(showDate(s))+" à "+showTime(s);
 const places=(n:number)=>n+" billet"+(n>1?"s":"");
 const statusText={demo:"Billet de démonstration",paid:"Paiement confirmé",test:"Billet de test",failed:"Paiement échoué",pending:"En attente de paiement"};
-type Panel="profil"|"unsubscribe"|"compte"|"fiche"|"tarifs"|"infos"|"choix"|"paiement"|"billets"|"recu"|"affiche";
+type Panel="espace"|"profil"|"unsubscribe"|"compte"|"fiche"|"tarifs"|"infos"|"choix"|"paiement"|"billets"|"recu"|"affiche";
 function Modal({children,close,big=false}:{children:ReactNode,close:()=>void,big?:boolean}){
   const ref=useRef<HTMLDialogElement>(null);
   useEffect(()=>{
@@ -196,9 +196,10 @@ export default function Cinema({programmeActive=false,calendars,initialDay}:{pro
     window.addEventListener("storage",otherTab);
     return ()=>{clearTimeout(timeout);window.removeEventListener("pageshow",check);window.removeEventListener("storage",otherTab)};
   },[customer]);
-  async function loadMember(c:Customer,action:"restore"|"checkout"|"history"|"refresh",save?:Profile,createOnly=false){
+  async function loadMember(c:Customer,action:"restore"|"checkout"|"history"|"refresh"|"edit",save?:Profile,createOnly=false){
     const attempt=generation.current;
     if(action!=="refresh")setBusy(true);
+    if(action==="edit")setWelcome("");
     setErr("");
     try{
       const data=await request(deviceKey(c),"?profile=1",save?{email:c.email,profile:save,createOnly}:undefined);
@@ -206,6 +207,7 @@ export default function Cinema({programmeActive=false,calendars,initialDay}:{pro
       const info=data.member.profile;
       setMember(data.member);setMode(data.mode);
       if(action==="refresh")return;
+      if(action==="edit"){setWelcome("Profil enregistré.");return}
       if(!info){setResume(action==="checkout");setPanel("profil");return}
       if(createOnly){
         setRegistration(undefined);
@@ -215,16 +217,16 @@ export default function Cinema({programmeActive=false,calendars,initialDay}:{pro
         setBuyerName(fullName(info));
         if(info.country==="CG"&&mobileNumber(info.phone).msisdn)setPhone(mobileNumber(info.phone).formatted);
         setResume(false);setPanel("choix");
-      }else if(action==="history")await loadTickets(undefined,c);
+      }else if(action==="history")await loadTickets(undefined,c,false,true);
     }catch(e){
       if(attempt===generation.current&&action!=="refresh"){
-        failure(e);setPanel("profil");setResume(action==="checkout");
+        failure(e);if(action!=="edit"){setPanel("profil");setResume(action==="checkout")}
       }
     }finally{if(action!=="refresh"&&attempt===generation.current)setBusy(false)}
   }
-  async function loadTickets(id?:string,owner=customer,append=false){
+  async function loadTickets(id?:string,owner=customer,append=false,account=false){
     const attempt=++generation.current;
-    setMenu(false);setErr("");setBusy(true);setPanel("billets");
+    setMenu(false);setErr("");setBusy(true);setPanel(account?"espace":"billets");
     if(!append){setTickets([]);setMore(false)}
     try{
       const result=await request(deviceKey(owner),id?"?id="+encodeURIComponent(id):append?"?offset="+tickets.length:"");
@@ -269,7 +271,10 @@ export default function Cinema({programmeActive=false,calendars,initialDay}:{pro
     }catch(e){failure(e)}finally{setBusy(false)}
   }
   const change=(i:number,n:number)=>setQty(qty.map((q,j)=>j===i?q+n:q));
-  const accountButton=<button className={"account-link"+(customer?" connected":"")} aria-label={customer?"Mon compte":"Se connecter"} onClick={()=>customer?loadTickets():signIn()}><UserRound/><span>{customer?"Mon compte":"Se connecter"}</span></button>;
+  const accountButton=<button className={"account-link"+(customer?" connected":"")} aria-label={customer?"Mon compte":"Se connecter"} onClick={()=>{
+    setWelcome("");
+    if(customer)void loadTickets(undefined,customer,false,true);else signIn();
+  }}>{customer&&profile?.photo?<img className="nav-avatar" src={profile.photo} alt=""/>:<UserRound/>}<span>{customer?"Mon compte":"Se connecter"}</span></button>;
   const nav=<>
     <a href="/" className={!programmeActive?"active":""} aria-current={!programmeActive?"page":undefined} onClick={()=>setMenu(false)}>Accueil</a>
     <a href="/programme" className={programmeActive?"active":""} aria-current={programmeActive?"page":undefined} onClick={()=>setMenu(false)}>Programme</a>
@@ -337,7 +342,7 @@ export default function Cinema({programmeActive=false,calendars,initialDay}:{pro
             setBusy(true);setErr("");
             try{
               const res=await fetch("/api/compte",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"unsubscribe",token:unsubscribe})});
-              if(!res.ok)throw Error("Ce lien n’est plus valide. Modifiez vos préférences dans Mon profil.");
+              if(!res.ok)throw Error("Ce lien n’est plus valide. Modifiez vos préférences dans « Mon compte ».");
               setUnsubscribe("");if(customer)void loadMember(customer,"refresh");
             }catch(e){failure(e)}finally{setBusy(false)}
           }}>Me désinscrire</button></>:<p role="status">Vous êtes désinscrit des programmes et des relances.</p>}
@@ -380,23 +385,23 @@ export default function Cinema({programmeActive=false,calendars,initialDay}:{pro
         <p className="muted">{mode==="demo"?"Simulation sans débit ni accès à la salle. ":mode==="sandbox"?"Paiement de test sans accès à la salle. ":""}Toute personne qui scanne le QR code du reçu pourra lire votre {buyerName.trim()?"nom et votre ":""}numéro.</p>
         <button className="primary full" disabled={busy} onClick={checkout}>{busy?"Traitement…":mode==="demo"?"Simuler le paiement":"Payer "+format(quote.total)}</button>
         <button className="back" disabled={busy} onClick={()=>open("choix")}><ChevronLeft/>Modifier ma sélection</button></>}
-      {panel==="billets"&&<>
-        <h2 id="dialog-title">Mes billets</h2>
-        {welcome&&<p role="status" className="account-intro">{welcome}</p>}
-        {customer?<div className="account-card">
-          <div><UserRound/><strong>{profile?fullName(profile):customer.email}</strong></div>
-          {profile&&<p className="signed-as">{customer.email}</p>}
-          <div className="profile-links"><button disabled={busy} onClick={()=>{setResume(false);open("profil")}}>Modifier mon profil</button>
-          <button disabled={busy} onClick={()=>{logout();try{localStorage.setItem("mfoa-logout",String(Date.now()))}catch{}}}><LogOut/>Se déconnecter</button></div>
-        </div>:<button className="sign-prompt" disabled={busy} onClick={()=>signIn()}><UserRound/><span><strong>Se connecter ou créer un compte</strong><br/>Retrouvez vos prochains achats sur tous vos appareils.</span></button>}
-        {customer&&member?.profile&&<Loyalty member={member} mode={mode}/>}
-        <h3 className="history-title">{customer?"Historique de mes achats":"Billets invités sur cet appareil"}</h3>
+      {(panel==="billets"||panel==="espace")&&<>
+        <h2 id="dialog-title">{panel==="espace"?"Mon compte":"Mes billets"}</h2>
+        {panel==="espace"&&customer&&<>
+          {profile?<ProfileForm account onEdit={()=>{setWelcome("");setErr("")}} email={customer.email} initial={profile} busy={busy} save={v=>loadMember(customer,"edit",v)}/>:
+            !busy&&<button className="outline full" onClick={()=>{setResume(false);open("profil")}}>Compléter mon profil</button>}
+          {welcome&&<p role="status" className="saved-profile"><Check/>{welcome}</p>}
+          {member?.profile&&<Loyalty member={member} mode={mode}/>}
+        </>}
+        {!customer&&<button className="sign-prompt" disabled={busy} onClick={()=>signIn()}><UserRound/><span><strong>Se connecter ou créer un compte</strong><br/>Retrouvez vos prochains achats sur tous vos appareils.</span></button>}
+        {panel==="espace"?<h3 className="history-title">Historique de mes achats</h3>:!customer&&<h3 className="history-title">Billets invités sur cet appareil</h3>}
         {tickets.map(t=><button disabled={busy} className="row history" key={t.id} onClick={()=>loadTickets(t.id)}>
           <span>{t.booking.title}<small>{venues[t.booking.city??"bz"].city} · {dateTime(t.booking.show)}</small>
             <small>{statusText[t.status]} · {places(t.booking.count)}</small>
             <small>{t.status==="paid"?"Achat":"Création"} le {purchaseTime(t.created)}</small></span><strong>{format(t.total)}</strong>
         </button>)}
-        {busy?<p role="status">Chargement…</p>:!tickets.length&&!err?<div className="empty"><Ticket/><p>{customer?"Vous n’avez pas encore de billet dans votre compte.":"Aucun billet invité sur cet appareil."}</p><a className="primary" href="/programme" onClick={()=>open(null)}>Choisir un film</a></div>:more&&<button className="back" onClick={()=>loadTickets(undefined,customer,true)}>Afficher la suite</button>}
+        {busy?<p role="status">Chargement…</p>:!tickets.length&&!err?panel==="espace"?<p className="account-empty">Aucun achat pour le moment. <a href="/programme">Choisir un film</a></p>:<div className="empty"><Ticket/><p>{customer?"Vous n’avez pas encore de billet dans votre compte.":"Aucun billet invité sur cet appareil."}</p><a className="primary" href="/programme" onClick={()=>open(null)}>Choisir un film</a></div>:more&&<button className="back" onClick={()=>loadTickets(undefined,customer,true,panel==="espace")}>Afficher la suite</button>}
+        {panel==="espace"&&<button className="outline logout-account" disabled={busy} onClick={()=>{logout();try{localStorage.setItem("mfoa-logout",String(Date.now()))}catch{}}}><LogOut/>Se déconnecter</button>}
       </>}
       {panel==="recu"&&receipt&&<>
         {receipt.status==="pending"||receipt.status==="failed"?<>

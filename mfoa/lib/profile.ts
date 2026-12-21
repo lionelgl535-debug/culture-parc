@@ -1,4 +1,5 @@
-export type Profile={lastName:string,firstName:string,country:string,city:string,phone:string,subscribed:boolean};
+export const photoLimit=12500;
+export type Profile={photo?:string|null,lastName:string,firstName:string,country:string,city:string,phone:string,subscribed:boolean};
 export const fullName=(p:Profile)=>p.firstName+" "+p.lastName;
 export type Membership={profile:Profile|null,visits:string[],purchases:number,rewards:number,pending:boolean};
 export function progress(m:Membership){

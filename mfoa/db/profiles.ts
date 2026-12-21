@@ -4,16 +4,31 @@ import {getDb} from "./index";
 import {profiles,orders,customerWallets} from "./schema";
 import {hash,protect,reveal,randomSecret} from "@/lib/mail-crypto";
 import {master} from "@/lib/mail-server";
-import type {Membership,Profile} from "@/lib/profile";
+import {photoLimit,type Membership,type Profile} from "@/lib/profile";
 import {sessionId,type Ticket,type Mode} from "@/lib/programme";
 import countries from "@/lib/countries.json";
 
 export class ProfileError extends Error {}
 const safeText=z.string().trim().min(1).max(60).regex(/^[^\u0000-\u001f\u007f<>]+$/);
+const photo=z.string().max(photoLimit).refine(value=>{
+  if(value.length>photoLimit||!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(value))return false;
+  try{
+    const bytes=atob(value.slice(value.indexOf(",")+1));
+    if(!bytes.startsWith("\xff\xd8\xff")||!bytes.endsWith("\xff\xd9"))return false;
+    const word=(i:number)=>bytes.charCodeAt(i)*256+bytes.charCodeAt(i+1);
+    for(let i=2;i+9<bytes.length&&bytes.charCodeAt(i)===255;){
+      const marker=bytes.charCodeAt(i+1),length=word(i+2);
+      if(length<2||i+2+length>bytes.length)return false;
+      if(marker===192||marker===194)return length>=11&&word(i+5)===word(i+7)&&[96,128,160,192].includes(word(i+5));
+      i+=2+length;
+    }
+  }catch{return false}
+  return false;
+});
 const input=z.object({
   createOnly:z.boolean().optional(),
   email:z.string().trim().toLowerCase().email().max(254),
-  profile:z.object({firstName:safeText,lastName:safeText,country:z.string().length(2),city:safeText,
+  profile:z.object({photo:photo.nullable().optional(),firstName:safeText,lastName:safeText,country:z.string().length(2),city:safeText,
     phone:z.string().regex(/^\+[0-9]{6,15}$/),subscribed:z.boolean()}).strict()
 });
 export type Stored=Profile&{email:string};
@@ -33,6 +48,7 @@ export async function saveProfile(owner:string,body:unknown){
   if(!wallet||wallet.verifier!=="gmail-v2"||await hash(await reveal(master(),"wallet:"+account,wallet.sealed))!==owner)
     throw new ProfileError("Reconnectez-vous pour enregistrer ce profil.");
   const [previous]=await db.select().from(profiles).where(eq(profiles.owner,owner));
+  if(profile.photo===undefined&&previous&&!result.data.createOnly)profile.photo=(await readProfile(previous)).photo;
   const now=Date.now();
   const encrypted=await protect(master(),"profile:"+owner,JSON.stringify({...profile,email}));
   const fields={encrypted,subscribed:profile.subscribed,

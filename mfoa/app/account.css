@@ -1,6 +1,6 @@
-.account-link,.account-card>div,.account-card button,.signed-as,.sign-prompt{display:flex;align-items:center;gap:9px}
+.account-link,.signed-as,.sign-prompt{display:flex;align-items:center;gap:9px}
 .account-link{font-size:.96rem;font-weight:650;white-space:nowrap;min-height:42px}
-.account-link:hover,.account-link.connected,.account-card svg,.signed-as svg,.sign-prompt svg,.sign-prompt strong,.account-card button:hover{color:var(--gold)}
+.account-link:hover,.account-link.connected,.signed-as svg,.sign-prompt svg,.sign-prompt strong{color:var(--gold)}
 .account-intro{color:var(--sub);line-height:1.5;margin:-8px 0 22px}
 .access-form label{display:block;font-weight:650;margin:16px 0 7px}
 .access-form input{display:block;width:100%;min-height:48px;padding:10px 14px;border-radius:10px;border:1px solid #47474e;background:#222226;font-size:1rem}
@@ -11,8 +11,6 @@
 .access-form .full+.back{color:var(--gold)}
 .account-card,.sign-prompt{background:#222226;border:1px solid #39393f;border-radius:14px;padding:15px;width:100%;text-align:left;line-height:1.45}
 .account-card>div,.signed-as,.history span{overflow-wrap:anywhere;min-width:0}
-.account-card button{color:var(--sub);font-size:.9rem;font-weight:600;padding:9px 0 2px 29px}
-.account-card button svg{width:16px;color:inherit}
 .signed-as,.sign-prompt{margin:12px 0;font-size:.925rem;color:var(--sub)}
 .sign-prompt{gap:13px}
 .sign-prompt:hover{border-color:var(--gold)}
@@ -44,9 +42,6 @@
 #city-list button,#city-list p{width:100%;min-height:42px;text-align:left;padding:9px 12px;overflow-wrap:anywhere}
 #city-list button:hover,#city-list button:focus{background:#403524;color:var(--gold)}
 #city-list svg{color:var(--gold);width:16px}
-.account-card .profile-links{display:flex;flex-wrap:wrap;gap:0 18px;margin-top:5px}
-.account-card .profile-links button{padding-left:0}
-.account-card .profile-links button:first-child{color:var(--gold)}
 .loyalty{margin:16px 0;background:linear-gradient(125deg,#342919,#242120);border:1px solid #68512c;border-radius:14px;padding:15px}
 .loyalty>div{justify-content:space-between;gap:6px}
 .loyalty strong,.loyalty b,.discount{color:var(--gold)}
@@ -60,3 +55,38 @@
 .access-options{display:grid;gap:12px}
 .access-options .outline svg{color:var(--gold)}
 .profile-form fieldset{border:0;margin:0;padding:0;min-width:0}
+.nav-avatar,.portrait img{object-fit:cover;border-radius:50%}
+.nav-avatar{width:34px;height:34px;border:1px solid #ffbd47}
+.account-card{display:flex;align-items:center;gap:16px}
+.account-card strong,.account-card small{display:block;line-height:1.35}
+.account-card strong{font-size:1.08rem}
+.account-card small,.photo-hint,.contact-toggle small{font-size:.89rem;color:var(--sub);font-weight:450;margin-top:4px}
+.portrait{position:relative;width:66px;height:66px;flex:none;border-radius:50%;background:#422f14;border:1px solid #be852c;color:#ffca64;font-size:1.36rem;font-weight:750}
+.portrait img{display:block;width:100%;height:100%}
+.portrait i{position:absolute;right:-3px;bottom:-2px;display:grid;place-items:center;background:var(--gold);color:#171210;border:2px solid #222226;width:25px;height:25px;border-radius:50%}
+.portrait i svg{width:14px;height:14px}
+.account-editor input[hidden]{display:none}
+.photo-actions,.photo-actions button,.contact-toggle,.saved-profile{display:flex;align-items:center;gap:8px}
+.photo-actions{justify-content:space-between;margin-top:6px}
+.photo-actions button{font-weight:650;color:var(--gold);font-size:.94rem;min-height:40px}
+.photo-actions button+button{color:#e8c6c5}
+.photo-actions svg,.saved-profile svg,.contact-toggle svg{width:17px;height:17px}
+.photo-hint{display:block;font-size:.8rem;margin-top:0}
+.account-editor .names{margin-top:18px}
+.contact-toggle{width:100%;justify-content:space-between;margin-top:18px;padding:12px 0;text-align:left;font-weight:650;border-block:1px solid #38383e;line-height:1.4}
+.contact-toggle span{overflow-wrap:anywhere;min-width:0}
+.contact-toggle small{display:block}
+.contact-toggle svg,.account-empty a{color:var(--gold)}
+.contact-toggle[aria-expanded=true] svg{transform:rotate(180deg)}
+.account-editor .full{margin-top:16px;min-height:46px}
+.saved-profile{margin-top:12px;font-size:.92rem;color:#99ebbd}
+.account-empty{font-size:.94rem;line-height:1.55;color:var(--sub)}
+.account-empty a{font-weight:650;white-space:nowrap}
+.logout-account{margin-top:22px;font-size:.93rem;padding-inline:16px}
+@media(max-width:430px){
+  .account-card{gap:13px;padding:12px}
+  .portrait{width:57px;height:57px}
+  .account-card small,.contact-toggle small{font-size:.84rem}
+  .account-card strong{font-size:1rem}
+  .photo-actions button{font-size:.88rem;gap:5px}
+}

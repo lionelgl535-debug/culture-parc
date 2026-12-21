@@ -34,7 +34,7 @@ La migration `0003_mail_codes` ajoute les demandes de vérification et la config
 
 ### Profil, reçus et fidélité
 
-La migration `0004_customer_profiles` conserve le profil chiffré avec le secret serveur et l’identifiant du portefeuille. La fiche se modifie depuis « Mes billets ». Le nom du reçu est figé au paiement. Seuls les numéros compatibles avec le paiement Mobile Money congolais préremplissent le formulaire de règlement.
+La migration `0004_customer_profiles` conserve le profil chiffré avec le secret serveur et l’identifiant du portefeuille. « Mon compte » réunit la photo, les coordonnées, les préférences, la fidélité et l’historique. « Mes billets » ouvre directement les billets et leurs reçus. Le navigateur recadre en carré les photos JPG, PNG ou WebP de 5 Mo maximum. Seule la miniature est transmise et chiffrée avec le profil. Elle peut être remplacée ou supprimée en enregistrant la fiche. Le nom du reçu est figé au paiement. Seuls les numéros compatibles avec le paiement Mobile Money congolais préremplissent le formulaire de règlement.
 
 Les achats confirmés sont comptés par compte et par mode. Plusieurs billets ou achats pour le même film, dans la même salle, à la même date et heure comptent pour une séance. Après cinq séances distinctes, la sixième bénéficie de 50 % sur la place la plus chère. Les frais sont recalculés après remise. Une réservation de remise en attente empêche le double usage et est libérée en cas d’échec du paiement. Aucune présence physique en salle n’est mesurée.
 

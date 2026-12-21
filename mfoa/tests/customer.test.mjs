@@ -149,6 +149,9 @@ test("Profil individuel, achat groupé, sixième séance, envois et désinscript
   const repeat=await tickets("?profile=1",{profile:{...profile,firstName:"Autre",subscribed:false},email,createOnly:true});
   assert.equal(repeat.existingProfile,true);
   assert.deepEqual(repeat.member.profile,profile);
+  for(const photo of ["https://exemple.test/photo.jpg","data:image/jpeg;base64,YWJj","data:image/jpeg;base64,"+"A".repeat(13000)]){
+    assert.equal((await tickets("?profile=1",{profile:{...profile,photo},email})).status,400);
+  }
   assert.deepEqual((await tickets("?profile=1")).member.profile,profile);
   assert.equal((await tickets("?profile=1",null,randomSecret())).member.profile,null);
   assert.ok(!sqlite.prepare("SELECT encrypted FROM customer_profiles").get().encrypted.includes("Kiala"));
