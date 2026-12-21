@@ -1,11 +1,12 @@
 "use client";
 import {useEffect,useRef,useState,type FormEvent} from "react";
-import {CalendarDays,Check,ChevronDown,Clapperboard,Clock3,MapPin,ImagePlus,Pencil,Plus,Search,Trash2,X} from "lucide-react";
+import {ReceiptText,ChevronRight,CalendarDays,Check,ChevronDown,Clapperboard,Clock3,MapPin,ImagePlus,Pencil,Plus,Search,Trash2,X} from "lucide-react";
 import {useArtwork,uploadArtwork} from "./useArtwork";
 import {defaultBanner} from "../FilmBanner";
 import BannerEditor from "./BannerEditor";
 import {details} from "@/lib/fiches";
-import {films as originals,calendarDays,dayNumber,longDate,moveCalendar,posterFor,rangeText,shiftDate,showDate,venues,weekday,type Calendar,type Calendars,type City,type Film,type Show} from "@/lib/programme";
+import {useSales} from "../ventes/useSales";
+import {format,films as originals,calendarDays,dayNumber,longDate,moveCalendar,posterFor,rangeText,shiftDate,showDate,venues,weekday,type Calendar,type Calendars,type City,type Film,type Show} from "@/lib/programme";
 
 type Edit={kind:"film",film?:Film}|{kind:"show",film:Film,show?:Show,date:string}|{kind:"dates"};
 const numbers=(count:number)=>Array.from({length:count},(_,i)=>String(i).padStart(2,"0"));
@@ -17,6 +18,22 @@ function SessionButton({show,edit}:{show:Show,edit:()=>void}){
   return <button className="slot" title="Modifier la séance" onClick={edit}>
     <span className="mobile-date">{caption(showDate(show))} · </span>{clock(show.time)}<small>{show.version}</small>
   </button>
+}
+
+function SalesOverview(){
+  const {report,error}=useSales({overview:true});
+  const latest=report?.rows[0],stats=report?.stats;
+  return <a className="sales-overview" href="/ventes">
+    <ReceiptText/>
+    <span><strong>{report?.simulation?"Simulations":"Ventes"}</strong>
+      <small>{error?"Synchronisation indisponible":!report?"Chargement…":report.delayed?"Vérification en cours":report.simulation?"Aucun débit réel":"Paiements confirmés"}</small>
+    </span>
+    {stats&&<span aria-live="polite"><strong>{format(stats.total)}</strong><small>{stats.count} achat{stats.count!==1?"s":""} · {stats.tickets} billet{stats.tickets!==1?"s":""}</small></span>}
+    {latest&&<span className="latest-sale"><strong>{latest.booking.title}</strong>
+      <small>Dernier achat · {venues[latest.booking.city??"bz"].city} · {format(latest.total)}</small>
+    </span>}
+    <b>Voir les détails <ChevronRight/></b>
+  </a>;
 }
 
 export default function Dashboard({initial}:{initial:Calendars}){
@@ -66,6 +83,7 @@ export default function Dashboard({initial}:{initial:Calendars}){
         <CityChoice city={city} changeCity={changeCity}/>
         <button className="primary" disabled={busy} onClick={()=>setEdit({kind:"film"})}><Plus/>Ajouter un film</button>
       </div>
+      <SalesOverview/>
       {notice&&<p role="status" className="published"><Check/>{notice}<button aria-label="Fermer le message" onClick={()=>setNotice("")}><X/></button></p>}
       <div className="planner">
         <div className="planner-tools">

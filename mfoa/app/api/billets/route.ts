@@ -1,4 +1,4 @@
-import { env } from "cloudflare:workers";
+import {settings,provider,checkPayment} from "@/db/payments";
 import {calendarFor} from "@/db/programming";
 import { validCity, calculate, sessionId, start, type Mode, type Ticket } from "@/lib/programme";
 import { mobileNumber, operators } from "@/lib/mobile-money";
@@ -12,11 +12,6 @@ import { and, desc, eq } from "drizzle-orm";
 export const dynamic="force-dynamic";
 const reply=(data:unknown, status=200)=>Response.json(data,{status,headers:{"Cache-Control":"no-store"}});
 const error=(message:string,status=400)=>reply({error:message},status);
-function settings(){
-  const vars=env as {PAWAPAY_TOKEN?:string, PAWAPAY_MODE?:string};
-  const mode:Mode=vars.PAWAPAY_MODE==="live"?"live":vars.PAWAPAY_MODE==="sandbox"?"sandbox":"demo";
-  return {mode,token:vars.PAWAPAY_TOKEN,api:mode==="live"?"https://api.pawapay.io/v2":"https://api.sandbox.pawapay.io/v2"};
-}
 async function ownerKey(req:Request){
   const value=req.headers.get("X-Cinema-Key");
   if(!value || !/^[0-9a-f]{64}$/.test(value)) return null;
@@ -25,14 +20,8 @@ async function ownerKey(req:Request){
 }
 type Order=typeof orders.$inferSelect;
 const ticket=(row:Order):Ticket=>({id:row.id,created:row.created,mode:row.mode as Mode,status:row.status as Ticket["status"],booking:JSON.parse(row.booking),total:row.total});
-async function provider(path:string,body?:unknown){
-  const {token,api}=settings();
-  const res=await fetch(api+path,{method:body?"POST":"GET",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(12000)});
-  if(!res.ok) throw Error("Payment service unavailable");
-  return await res.json() as {redirectUrl?:string,status:string,data?:{depositId:string,status:string,currency:string,amount:string,country:string}};
-}
 export async function GET(req:Request){
-  const {mode,token}=settings();
+  const {mode}=settings();
   const owner=await ownerKey(req);
   if(!owner) return reply({mode});
   const db=getDb();
@@ -45,18 +34,8 @@ export async function GET(req:Request){
   if(!id) return reply({tickets:rows.slice(0,20).map(ticket),more:rows.length>20,mode});
   const row=rows[0];
   if(!row) return error("Billet introuvable. Vérifiez le compte utilisé lors de l’achat.",404);
-  if(row.status==="pending" && row.mode===mode && mode!=="demo" && token){
-    try{
-      const result=await provider("/deposits/"+row.id);
-      const data=result.data;
-      if(result.status==="FOUND"&&data?.depositId===row.id){
-        if(data.status==="COMPLETED" && data.currency==="XAF" && Number(data.amount)===row.total && data.country==="COG")
-          row.status=mode==="live"?"paid":"test";
-        if(data.status==="FAILED") row.status="failed";
-        if(row.status!=="pending") await db.update(orders).set({status:row.status,...(row.status==="failed"?{reward:null}:{})}).where(eq(orders.id,row.id));
-      }
-    }catch{return error("Vérification indisponible. Réessayez depuis Mes billets avant tout nouveau paiement.",503)}
-  }
+  try{row.status=await checkPayment(row)}
+  catch{return error("Vérification indisponible. Réessayez depuis Mes billets avant tout nouveau paiement.",503)}
   return reply({ticket:ticket(row),mode});
 }
 export async function POST(req:Request){
@@ -113,7 +92,7 @@ export async function POST(req:Request){
     if(!result.redirectUrl||new URL(result.redirectUrl).protocol!=="https:") throw Error("Payment page unavailable");
     return reply({url:result.redirectUrl});
   }catch{
-    await db.update(orders).set({status:"failed",reward:null}).where(eq(orders.id,row.id));
+    await db.update(orders).set({status:"failed",reward:null}).where(and(eq(orders.id,row.id),eq(orders.status,"pending")));
     return error("Impossible d’ouvrir le paiement mobile. Veuillez réessayer.",502);
   }
 }

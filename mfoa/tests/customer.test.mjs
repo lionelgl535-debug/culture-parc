@@ -12,11 +12,12 @@ import {unlockOld} from "../lib/customer.ts";
 
 const sqlite=new DatabaseSync(":memory:");
 for(const f of readdirSync("./drizzle").filter(n=>n.endsWith(".sql")).sort())sqlite.exec(readFileSync("./drizzle/"+f,"utf8"));
-const db=drizzle(async (query,params,method)=>{
+const execute=async (query,params,method)=>{
   const statement=sqlite.prepare(query);
   statement.setReturnArrays(true);
   return {rows:statement[method](...params)};
-});
+};
+const db=drizzle(execute,batch=>Promise.all(batch.map(q=>execute(q.sql,q.params,q.method))));
 const env={CUSTOMER_MASTER:randomSecret()};
 globalThis.testDb=db;
 globalThis.testEnv=env;
@@ -30,6 +31,7 @@ const hooks=registerHooks({resolve(id,context,next){
 }});
 const {POST}=await import("../app/api/compte/route.ts");
 const ticketApi=await import("../app/api/billets/route.ts");
+const {salesReport}=await import("../db/sales.ts");
 const {campaignBatch}=await import("../db/campaigns.ts");
 const {readBuyer}=await import("../lib/receipt.ts");
 hooks.deregister();
@@ -163,6 +165,15 @@ test("Profil individuel, achat groupé, sixième séance, envois et désinscript
   assert.equal(ticket.booking.charges.fees,313);
   assert.equal((await readBuyer(ticket.booking.buyerData,key,ticket.id)).name,"Marie Kiala");
   assert.equal((await tickets("?profile=1")).member.rewards,1);
+  const report=await salesReport({search:ticket.id});
+  assert.equal(report.simulation,true);
+  assert.equal(report.stats.count,1);
+  assert.equal(report.stats.tickets,ticket.booking.count);
+  assert.equal(report.stats.total,ticket.total);
+  assert.equal(report.stats.fees,ticket.booking.charges.fees);
+  assert.equal(report.rows[0].booking.discount,2500);
+  assert.doesNotMatch(JSON.stringify(report),/buyerData|owner|Kiala|@gmail/);
+  assert.equal((await salesReport({simulation:false})).stats.count,0);
   const time=Date.parse("2026-12-15T08:00:00Z");
   sqlite.prepare("UPDATE customer_profiles SET subscribed_at=?").run(time-13*86400000);
   assert.equal((await campaignBatch(time)).sent,1);
@@ -176,4 +187,44 @@ test("Profil individuel, achat groupé, sixième séance, envois et désinscript
   assert.equal((await api({action:"unsubscribe",token})).status,200);
   assert.equal((await tickets("?profile=1")).member.profile.subscribed,false);
   assert.equal((await campaignBatch(time+22*86400000)).sent,0);
+});
+
+test("Les deux tableaux de bord retrouvent un achat invité une seule fois et filtrent par ville",async()=>{
+  const before=await salesReport({city:"pn"});
+  const body={id:crypto.randomUUID(),mode:"demo",city:"pn",film:"avengers",show:0,qty:[0,0,0,1,0],network:"mtn"};
+  const key=randomSecret();
+  const purchase=()=>ticketApi.POST(new Request("https://cinema.test/api/billets",{method:"POST",
+    headers:{"X-Cinema-Key":key,"Content-Type":"application/json"},body:JSON.stringify(body)}));
+  const bought=await (await purchase()).json();
+  assert.equal(bought.ticket.id,body.id);
+  assert.equal((await purchase()).status,409);
+  const report=await salesReport({city:"pn",overview:true});
+  assert.equal(report.rows.length,1);
+  assert.equal(report.rows[0].id,body.id);
+  assert.equal(report.stats.count,before.stats.count+1);
+  assert.equal(report.stats.total,before.stats.total+bought.ticket.total);
+  assert.equal((await salesReport({city:"bz",search:body.id})).stats.count,0);
+  assert.equal((await salesReport({simulation:false})).stats.total,0);
+});
+
+test("Une vente est confirmée même sans retour client, jamais pour un paiement en attente, erroné ou refusé",async t=>{
+  env.PAWAPAY_MODE="live";
+  env.PAWAPAY_TOKEN="test";
+  const ids=Array.from({length:3},()=>crypto.randomUUID());
+  const booking=JSON.stringify({city:"bz",title:"Test",count:1,charges:{fees:225}});
+  for(const id of ids)sqlite.prepare("INSERT INTO orders (id,owner,mode,status,created,total,booking) VALUES (?,?,?,?,?,?,?)").run(id,randomSecret(),"live","pending",Date.now(),5225,booking);
+  t.mock.method(globalThis,"fetch",async url=>{
+    const depositId=url.split("/").at(-1);
+    return Response.json({status:"FOUND",data:{depositId,currency:"XAF",country:"COG",
+      amount:depositId===ids[1]?"1":"5225",status:depositId===ids[2]?"FAILED":"COMPLETED"}});
+  });
+  const results=await Promise.all([salesReport({}),salesReport({overview:true})]);
+  for(const report of results){
+    assert.equal(report.simulation,false);
+    assert.deepEqual(report.stats,{count:1,tickets:1,total:5225,fees:225});
+    assert.equal(report.rows[0].id,ids[0]);
+  }
+  const state=id=>sqlite.prepare("SELECT status FROM orders WHERE id=?").get(id).status;
+  assert.deepEqual(ids.map(state),["paid","pending","failed"]);
+  delete env.PAWAPAY_MODE;delete env.PAWAPAY_TOKEN;
 });

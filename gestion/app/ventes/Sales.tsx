@@ -1,13 +1,11 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
 import {Banknote,ChevronDown,ChevronLeft,ChevronRight,Clapperboard,RefreshCw,ReceiptText,Search,Ticket as TicketIcon,X} from "lucide-react";
-import {format,longDate,posterFor,price,rates,showDate,venues,type Ticket} from "@/lib/programme";
-
-type Sale=Omit<Ticket,"booking">&{booking:Omit<Ticket["booking"],"buyerData">};
-type Report={simulation:boolean,stats:{count:number,total:number,tickets:number,fees:number},page:number,pageSize:number,rows:Sale[]};
+import {format,longDate,posterFor,price,rates,showDate,venues} from "@/lib/programme";
+import {useSales,type Sale} from "./useSales";
 
 const dateTime=new Intl.DateTimeFormat("fr-FR",{timeZone:"Africa/Brazzaville",dateStyle:"short",timeStyle:"short"});
-const initial={city:"",simulation:false,search:"",from:"",to:"",page:1};
+const initial={city:"",simulation:undefined as boolean|undefined,search:"",from:"",to:"",page:1};
 const picture=(s:Sale)=>posterFor({id:s.booking.poster,poster:s.booking.posterUrl});
 const shortDate=(s:Sale)=>showDate(s.booking.show).split("-").reverse().join("/");
 function Status({sale}:{sale:Sale}){
@@ -35,6 +33,7 @@ function SaleDetail({sale,close}:{sale:Sale,close:()=>void}){
       <h3>{b.count} billet{b.count>1?"s":""}</h3>
       <dl>
         {b.qty.map((n,i)=>n>0&&<div key={i}><dt>{n} × {rates[i]}</dt><dd>{format(n*(b.unitPrices?.[i]??price[i]))}</dd></div>)}
+        {!!b.discount&&<div><dt>Remise fidélité</dt><dd>− {format(b.discount)}</dd></div>}
         <div><dt>Frais</dt><dd>{format(b.charges?.fees??0)}</dd></div>
         <div className="money"><dt>{received?"Total encaissé":"Total simulé"}</dt><dd>{format(sale.total)}</dd></div>
       </dl>
@@ -44,36 +43,27 @@ function SaleDetail({sale,close}:{sale:Sale,close:()=>void}){
 }
 
 export default function Sales(){
-  const [filter,setFilter]=useState(initial),[report,setReport]=useState<Report|null>(null);
-  const [selected,setSelected]=useState<Sale|null>(null),[error,setError]=useState(""),[refresh,reload]=useState(0);
-  const [loading,setLoading]=useState(true);
+  const [filter,setFilter]=useState(initial);
+  const [selected,setSelected]=useState<Sale|null>(null);
+  const {report:data,error,loading,refresh}=useSales(filter);
   const update=(change:Partial<typeof initial>)=>setFilter(old=>({...old,page:1,...change}));
-  useEffect(()=>{
-    const controller=new AbortController();
-    setError("");setLoading(true);
-    if(filter.from&&filter.to&&filter.from>filter.to){
-      setError("La date de fin doit suivre la date de début.");setLoading(false);setReport(null);return;
-    }
-    const timer=setTimeout(async()=>{
-      try{
-        const r=await fetch("/api/ventes",{method:"POST",headers:{"Content-Type":"application/json","X-Cinema-Admin":"1"},body:JSON.stringify(filter),signal:controller.signal,cache:"no-store"});
-        if(!r.ok)throw Error();
-        const data=await r.json() as Report;
-        if(!controller.signal.aborted)setReport(data);
-      }catch{if(!controller.signal.aborted){setReport(null);setError("Impossible de charger les ventes. Vérifiez votre connexion puis réessayez.")}}
-      finally{if(!controller.signal.aborted)setLoading(false)}
-    },filter.search?250:0);
-    return ()=>{controller.abort();clearTimeout(timer)};
-  },[filter,refresh]);
-  const simulation=filter.simulation;
-  const stats=report?.simulation===simulation?report.stats:undefined;
+  const simulation=filter.simulation??data?.simulation;
+  const report=data?.simulation===simulation?data:null;
+  const stats=report?.stats;
   function changeView(next:boolean){
-    setReport(null);setLoading(true);setFilter({...initial,simulation:next});
+    if(next!==simulation)update({simulation:next});
   }
   const filtered=!!(filter.search||filter.city||filter.from||filter.to);
   return <main className="wrap dash-main sales">
-    <div className="dash-title"><div><h1>{simulation?"Simulations":"Ventes"}</h1><p>{simulation?"Ces essais ne donnent lieu à aucun encaissement.":"Seuls les billets dont le paiement est confirmé sont comptabilisés."}</p></div>
-      <button className="outline" onClick={()=>reload(n=>n+1)} disabled={loading}><RefreshCw/>Actualiser</button>
+    <div className="dash-title"><div><h1>Ventes</h1><p>{simulation?"Mode simulation · Aucun débit réel.":"Seuls les paiements confirmés sont comptabilisés."}</p></div>
+      <button className="outline" onClick={refresh} disabled={loading}><RefreshCw/>Actualiser</button>
+    </div>
+    <div className="report-bar">
+      <div className="report-tabs" role="group" aria-label="Type de paiement">
+        <button aria-pressed={simulation===false} onClick={()=>changeView(false)}>Ventes réelles</button>
+        <button aria-pressed={simulation===true} onClick={()=>changeView(true)}>Simulations</button>
+      </div>
+      <span role="status">{error?"Synchronisation interrompue":report?.delayed?"Certains paiements restent à vérifier":loading?"Actualisation…":"Actualisation automatique · 10 s"}</span>
     </div>
     <div className="metrics" aria-live="polite">
       <section><div><Banknote/>{simulation?"Total simulé":"Total encaissé"}</div><strong>{stats?format(stats.total):"—"}</strong><small>Frais inclus</small></section>
@@ -88,7 +78,7 @@ export default function Sales(){
         <label>Au<input type="date" aria-label="Date de fin" value={filter.to} onChange={e=>update({to:e.target.value})}/></label>
         {filtered&&<button className="clear" onClick={()=>setFilter({...initial,simulation})}>Réinitialiser</button>}
       </div>
-      {error?<div role="alert" className="empty"><p>{error}</p><button className="outline" onClick={()=>reload(n=>n+1)}>Réessayer</button></div>:
+      {error?<div role="alert" className="empty"><p>{error}</p><button className="outline" onClick={refresh}>Réessayer</button></div>:
         !report?<p className="empty">Chargement…</p>:
         !report.rows.length?<div className="empty"><Clapperboard/><p>{filtered?"Aucun résultat pour ces critères.":simulation?"Aucune simulation enregistrée.":"Aucun billet vendu pour le moment."}</p>{filtered&&<button className="outline" onClick={()=>setFilter({...initial,simulation})}>Réinitialiser les filtres</button>}</div>:
         <div className="sales-list" aria-busy={loading}>
@@ -105,7 +95,6 @@ export default function Sales(){
           </div>
         </div>}
     </section>
-    <button className="back sales-view" onClick={()=>changeView(!simulation)}>{simulation?"Retour aux ventes":"Voir les simulations"}</button>
     {selected&&<SaleDetail sale={selected} close={()=>setSelected(null)}/>}
   </main>
 }

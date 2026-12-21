@@ -53,7 +53,7 @@ export function paymentBreakdown(subtotal:number){
   const fees=Math.round(subtotal*35/1000)+fixed;
   return {subtotal,fixed,fees};
 }
-export type Ticket={id:string,created:number,mode:Mode,status:"demo"|"pending"|"paid"|"failed"|"test",total:number,booking:{buyerData?:string,unitPrices?:number[],charges?:ReturnType<typeof paymentBreakdown>,operator?:string,city?:City,title:string,show:Show,qty:number[],count:number,poster:string,posterUrl?:string}};
+export type Ticket={id:string,created:number,mode:Mode,status:"demo"|"pending"|"paid"|"failed"|"test",total:number,booking:{discount?:number,buyerData?:string,unitPrices?:number[],charges?:ReturnType<typeof paymentBreakdown>,operator?:string,city?:City,title:string,show:Show,qty:number[],count:number,poster:string,posterUrl?:string}};
 export function calculate(input:Purchase,catalogue?:Film[]){
   if(!validCity(input.city)) return null;
   const f=(catalogue??programmes[input.city]).find(f=>f.id===input.film);
