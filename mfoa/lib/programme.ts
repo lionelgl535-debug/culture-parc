@@ -45,7 +45,7 @@ export function programmeFor(city:City,changes:Partial<Record<City,Record<string
 export const programmes={bz:programmeFor("bz"),pn:programmeFor("pn")};
 export const categories=(f:Film,show?:Show)=>[...(f.tag==="Première"?[3]:f.id==="violent"?[0,2]:[0,1,2]),...(show?.version==="VF 3D"?[4]:[])];
 export const seatCount=(qty:number[])=>qty.slice(0,4).reduce((n,x)=>n+x,0);
-export const seatRows="ABCDEFGHIJ".split("");
+export const seatRows="ABCDEFGH".split("");
 export const seatNumbers=Array.from({length:14},(_,i)=>i+1);
 const allSeats=new Set(seatRows.flatMap(row=>seatNumbers.map(n=>row+n)));
 export function validSeats(value:unknown,count:number):value is string[]{

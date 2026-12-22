@@ -1,44 +1,42 @@
 import {useEffect,useEffectEvent,useRef,useState,type Dispatch,type SetStateAction} from "react";
-import {ChevronLeft,Eye,Lightbulb,Armchair,ZoomIn,ZoomOut} from "lucide-react";
+import {ArrowLeft,ArrowRight,Lightbulb,RotateCcw,Grid2X2,Armchair} from "lucide-react";
 import {seatRows,seatNumbers} from "@/lib/programme";
-import {drawRoom} from "./auditorium";
+import {places,zones} from "./room-layout";
+import type {createRoom,RoomState} from "./auditorium";
 import "./seats.css";
 
-function View({seat,taken}:{seat:string,taken:string[]}){
-  const canvas=useRef<HTMLCanvasElement>(null);
-  const [angle,turn]=useState(0),[lit,lights]=useState(true);
-  const drag=useRef(0);
-  const pan=(n:number)=>turn(Math.max(-.65,Math.min(.65,n)));
-  useEffect(()=>{
-    const ctx=canvas.current?.getContext("2d");
-    if(ctx)drawRoom(ctx,seat,angle,lit,taken);
-  },[seat,angle,lit,taken]);
-  return <div className="view-room">
-    <canvas ref={canvas} width="1200" height="640" aria-label={"Vue simulée depuis "+seat} tabIndex={0}
-      onKeyDown={e=>{if(e.key==="ArrowLeft")pan(angle-.1);if(e.key==="ArrowRight")pan(angle+.1)}}
-      onPointerDown={e=>{drag.current=e.clientX;e.currentTarget.setPointerCapture(e.pointerId)}}
-      onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId)){
-        pan(angle+(drag.current-e.clientX)/e.currentTarget.clientWidth*1.5);drag.current=e.clientX;
-      }}}/>
-    <div><button onClick={()=>lights(!lit)} aria-pressed={lit}><Lightbulb/> Lumières</button>
-      <button onClick={()=>turn(0)}>Recentrer</button></div>
-    <p>Faites glisser la vue pour regarder autour de vous.</p>
-  </div>
-}
-
-type Props={count:number,seats:string[],setSeats:Dispatch<SetStateAction<string[]>>,query:string,session:string,
+type Props={film:string,city:string,when:string,amount:string,count:number,seats:string[],setSeats:Dispatch<SetStateAction<string[]>>,query:string,session:string,
   back:()=>void,next:()=>void,conflict:string};
-export default function SeatPicker({count,seats,setSeats,query,session,back,next,conflict}:Props){
+export default function SeatPicker({film,city,when,amount,count,seats,setSeats,query,session,back,next,conflict}:Props){
   const [taken,setTaken]=useState<string[]|null>(null);
   const [failure,setFailure]=useState(""),[notice,message]=useState(conflict);
-  const [preview,view]=useState(""),[zoom,toggle]=useState(false);
-  const [attempt,retry]=useState(0);
-  const frame=useRef<HTMLDivElement>(null);
+  const [preview,view]=useState(""),[zone,focusZone]=useState(-1);
+  const [lit,lights]=useState(true),[flat,simple]=useState(false),[unsupported,fallback]=useState(false);
+  const [ready,loaded]=useState(false),[attempt,retry]=useState(0);
+  const canvas=useRef<HTMLCanvasElement>(null),layer=useRef<HTMLDivElement>(null);
+  const room=useRef<ReturnType<typeof createRoom>|null>(null);
+  const current=seats.includes(preview)?preview:"";
+  const full=seats.length===count;
+  const band=zones[zone];
+  const initial=useEffectEvent(():RoomState=>({zone,seat:current,taken:taken||[],selection:seats,lit}));
+  useEffect(()=>{
+    let disposed=false;
+    function fail(){if(!disposed){fallback(true);simple(true);lights(true);view("")}}
+    import("./auditorium").then(({createRoom})=>{
+      if(disposed)return;
+      room.current=createRoom(canvas.current!,layer.current!,fail);
+      room.current.set(initial());loaded(true);
+    }).catch(fail);
+    return ()=>{disposed=true;room.current?.dispose();room.current=null};
+  },[]);
+  useEffect(()=>{
+    room.current?.set({zone,seat:current,taken:taken||[],selection:seats,lit});
+  },[zone,current,taken,seats,lit,flat]);
   const update=useEffectEvent((occupied:string[])=>{
     setTaken(occupied);setFailure("");
     if(seats.some(id=>occupied.includes(id))){
       message("Un fauteuil vient d’être pris. Complétez votre sélection.");
-      setSeats(old=>old.filter(id=>!occupied.includes(id)));view("");
+      setSeats(old=>old.filter(id=>!occupied.includes(id)));view("");lights(true);
     }
   });
   useEffect(()=>{
@@ -59,51 +57,85 @@ export default function SeatPicker({count,seats,setSeats,query,session,back,next
     void check();
     return ()=>{controller.abort();clearTimeout(timer)};
   },[query,session,attempt]);
-  useEffect(()=>{
-    const el=frame.current;
-    if(el)el.scrollLeft=(el.scrollWidth-el.clientWidth)/2;
-  },[zoom,preview]);
-  const full=seats.length===count;
-  const current=seats.includes(preview)?preview:"";
-  function pick(id:string){
-    message("");
-    if(seats.includes(id))setSeats(seats.filter(s=>s!==id));
-    else if(count===1)setSeats([id]);
-    else if(full)message("Désélectionnez un fauteuil pour en changer.");
-    else setSeats([...seats,id]);
+  function changeZone(n:number){
+    focusZone(n);view("");lights(true);message("");
   }
-  return <section className="seat-picker">
-    <div className="map-actions">
-      <span>Plan simulé · {seatRows.length} rangées de {seatNumbers.length}</span>
-      {current?<button onClick={()=>view("")}><Armchair/>Plan de salle</button>:
-        <button onClick={()=>toggle(!zoom)}>{zoom?<><ZoomOut/>Réduire</>:<><ZoomIn/>Agrandir</>}</button>}
+  function look(id:string){
+    const seat=places.find(p=>p.id===id)!;
+    changeZone(zones.findIndex(z=>z.first<=seat.r&&seat.r<=z.last));
+    if(!unsupported){simple(false);view(id)}
+  }
+  function pick(id:string){
+    if(!taken||taken.includes(id))return;
+    message("");
+    if(seats.includes(id)){setSeats(seats.filter(s=>s!==id));view("");lights(true);return}
+    if(full&&count>1){message("Retirez une place de votre sélection pour en changer.");return}
+    setSeats(count===1?[id]:[...seats,id]);
+    if(!flat)look(id);
+  }
+  function target(key:string,label:string,hint:string,action:()=>void,blocked=false){
+    const active=seats.includes(key);
+    return <div className="room-target" key={key} data-pick={key}>
+      <button disabled={!taken||blocked} aria-label={label} aria-pressed={key.startsWith("zone")?undefined:active}
+        onPointerEnter={()=>room.current?.highlight(key)} onPointerLeave={()=>room.current?.highlight("")}
+        onFocus={()=>room.current?.highlight(key)} onBlur={()=>room.current?.highlight("")}
+        onClick={action}/>
+      <svg aria-hidden="true"><polygon/></svg>
+      <span>{label}<small>{hint}</small></span>
     </div>
-    {current?<View seat={current} taken={taken||[]}/>:<>
-      <div className="seat-frame" ref={frame}>
-        <div className={"auditorium"+(zoom?" zoomed":"")}>
-          <div className="cinema-screen">ÉCRAN</div>
-          {seatRows.map(row=><div className="seat-row" key={row}>
-            <span>{row}</span>
-            {seatNumbers.map(n=>{
-              const id=row+n,blocked=taken?.includes(id);
-              return <button key={n} className="chair" disabled={!taken||blocked}
-                aria-label={"Rang "+row+", place "+n+(blocked?", occupée":"")} title={id}
-                aria-pressed={seats.includes(id)} onClick={()=>pick(id)}>{n}</button>
-            })}
-            <span>{row}</span>
-          </div>)}
-        </div>
+  }
+  const available=(a:number,b:number)=>places.filter(p=>p.r>=a&&p.r<=b&&!taken?.includes(p.id)).length;
+  const heading=flat?"Plan numéroté":current?"Rang "+current[0]+" · Place "+current.slice(1):band?.title??"Salle 1";
+  const canContinue=!!taken&&!failure&&full&&!seats.some(s=>taken.includes(s));
+  const goBack=()=>{if(flat&&!unsupported)simple(false);else if(current)changeZone(zone);else if(band&&!flat)changeZone(-1);else back()};
+  return <section className={"seat-picker"+(flat?" flat":"")+(current?" inside":"")}>
+    <div className="room-stage">
+      <canvas ref={canvas} tabIndex={flat?-1:0} aria-label={current?"Vue depuis "+current:"Plan de la salle en 3D"}/>
+      <div ref={layer} className="room-targets">
+        {!flat&&!current&&(band?places.filter(p=>p.r>=band.first&&p.r<=band.last).map(({id,r})=>
+          target(id,"Rang "+seatRows[r]+" · Place "+id.slice(1),seats.includes(id)?"Retirer":"Fauteuil libre",()=>pick(id),taken?.includes(id))
+        ):zones.map((z,i)=>{
+          const n=available(z.first,z.last);
+          return target("zone"+i,z.title,"Rangs "+seatRows[z.first]+" – "+seatRows[z.last]+" · "+n+" libres",()=>changeZone(i),!n);
+        }))}
       </div>
-      <div className="seat-legend"><span>Libre</span><span>Sélection</span><span>Occupée</span></div>
-    </>}
-    {failure?<p role="alert" className="notice">{failure} <button onClick={()=>retry(attempt+1)}>Réessayer</button></p>:
-      !taken?<p role="status">Vérification des places…</p>:notice&&<p role="alert" className="notice">{notice}</p>}
-    <div className="seat-summary">
-      <strong aria-live="polite">{seats.length} / {count} {count>1?"places":"place"}</strong>
-      {seats.map(id=><button key={id} aria-label={"Vue depuis "+id} aria-pressed={current===id} onClick={()=>view(current===id?"":id)}><Eye/>{id}</button>)}
     </div>
-    <p className="seat-note">{seats.length&&!current?"Touchez le numéro à côté de l’œil pour voir l’écran depuis ce fauteuil. ":""}Les places sont attribuées à la validation du paiement.</p>
-    <button className="primary full" onClick={next} disabled={!taken||!!failure||!full||seats.some(s=>taken.includes(s))}>Continuer</button>
-    <button className="back" onClick={back}><ChevronLeft/>Modifier les billets</button>
+    <div className="room-bar">
+      <strong>Culture Parc <i/> <span>{city}</span></strong>
+      <div>{film}<small>{when}</small></div>
+      {!unsupported&&<button className="room-tool" onClick={()=>{
+        changeZone(-1);simple(!flat);
+      }}><Grid2X2/>{flat?"Salle 3D":"Plan 2D"}</button>}
+      {current&&<button className="room-tool" aria-pressed={lit} onClick={()=>lights(!lit)}><Lightbulb/>Lumières</button>}
+    </div>
+    {flat&&<div className="room-flat">
+      {unsupported&&<p>3D indisponible sur cet appareil. Sélectionnez votre fauteuil sur le plan.</p>}
+      <div className="room-scroll"><div><strong>ÉCRAN</strong>
+      {seatRows.map(r=><div key={r}><b>{r}</b>{seatNumbers.map(n=><button key={n} disabled={!taken||taken.includes(r+n)} aria-label={"Rang "+r+" · Place "+n}
+        aria-pressed={seats.includes(r+n)} onClick={()=>pick(r+n)}>{n}</button>)}</div>)}</div></div>
+    </div>}
+    <div className="room-bottom">
+      {(failure||notice)&&<p className="room-alert" role="alert">{failure||notice} {failure&&<button onClick={()=>retry(attempt+1)}>Réessayer</button>}</p>}
+      <div className="room-info">
+        <h3 aria-live="polite">{heading}</h3>
+        <p>{!taken||(!ready&&!flat)?"Préparation de la salle…":current?"Fauteuil sélectionné · Tarif hors frais":flat?"Choisissez vos fauteuils":band?"Rangs "+seatRows[band.first]+" à "+seatRows[band.last]+" · Choisissez un fauteuil":"Plan simulé · "+places.length+" fauteuils · Choisissez une zone"}</p>
+        <button onClick={goBack}><ArrowLeft/>{flat&&!unsupported?"Salle 3D":current?"Retour aux rangées":band&&!flat?"Plan de la salle":"Modifier les billets"}</button>
+      </div>
+      <div className="room-middle">
+        {seats.length>0&&<div className="room-chips">{seats.map(id=><div key={id}>
+          <button aria-label={"Vue depuis "+id} onClick={()=>look(id)} disabled={unsupported}><Armchair/>{id}</button>
+          <button aria-label={"Retirer "+id} onClick={()=>pick(id)}>×</button>
+        </div>)}</div>}
+        {current?<button onClick={()=>room.current?.center()}><RotateCcw/>Recentrer</button>:
+          band&&!flat?<span className="touch-tip">Faites glisser pour explorer la rangée</span>:null}
+        {current&&!lit&&<small>Tears of Steel · Blender Foundation</small>}
+      </div>
+      <div className="room-next">
+        {full?<button disabled={!canContinue} onClick={next}>Continuer · {amount}<ArrowRight/></button>:
+          current?<button onClick={()=>changeZone(zone)}>Choisir la place suivante<ArrowRight/></button>:
+          <p><i/> Places libres en rouge{count>1?" · "+seats.length+"/"+count:""}</p>}
+        {current&&<small>Faites glisser pour regarder autour de vous</small>}
+      </div>
+    </div>
   </section>
 }

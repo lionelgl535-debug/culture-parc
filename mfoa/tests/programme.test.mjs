@@ -73,3 +73,12 @@ test("Les jours disparaissent à minuit à Brazzaville, même au changement d’
   assert.deepEqual(availableDays(range,"2027-01-03"),[]);
   assert.equal(availableDays(range,"2026-12-29").length,4);
 });
+
+test("La salle de la vidéo comporte 8 rangées de 14 places, de A1 à H14",async()=>{
+  const {seatRows,seatNumbers,validSeats}=await import("../lib/programme.ts");
+  const seats=seatRows.flatMap(r=>seatNumbers.map(n=>r+n));
+  assert.equal(seats.length,112);
+  assert.equal(new Set(seats).size,112);
+  assert(validSeats(["A1","G6","H14"],3));
+  for(const id of ["A0","I1","H15","G06"])assert(!validSeats([id],1));
+});

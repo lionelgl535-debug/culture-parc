@@ -242,7 +242,7 @@ test("Sélection par ville et séance, achat concurrent et libération en cas d�
   const order=(seats,city="bz",show=6)=>ticketApi.POST(new Request("https://cinema.test/api/billets",{method:"POST",
     headers:{"X-Cinema-Key":randomSecret(),"Content-Type":"application/json"},
     body:JSON.stringify({city,film:"avengers",show,session:sessionFor(city,show),seats,qty:[2,0,0,0,0],id:crypto.randomUUID(),mode:"demo"})}));
-  for(const seats of [[],["G6"],["G6","G6"],["K1","J14"],["G0","G9"],["G1","G15"]])assert.equal((await order(seats)).status,400);
+  for(const seats of [[],["G6"],["G6","G6"],["I1","H14"],["G0","G9"],["G1","G15"]])assert.equal((await order(seats)).status,400);
   const pair=await Promise.all([order(["G6","G7"]),order(["G7","G8"])]);
   assert.deepEqual(pair.map(p=>p.status).sort(),[200,409]);
   assert.equal((await pair.find(p=>p.status===409).json()).code,"SEAT_TAKEN");

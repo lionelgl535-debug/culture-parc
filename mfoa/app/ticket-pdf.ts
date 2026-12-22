@@ -113,6 +113,7 @@ export async function createReceiptFile(ticket:Ticket,device:string){
   page.drawImage(await doc.embedPng(qr),{x:right-133,y:h-675,width:140,height:140});
   const bytes=await doc.save();
   return {
+    qr,
     blob:new Blob([new Uint8Array(bytes)],{type:"application/pdf"}),
     name:"Recu-Culture-Parc-"+(paid?"":"DEMO-")+id+".pdf"
   };

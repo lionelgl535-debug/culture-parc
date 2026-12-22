@@ -51,7 +51,7 @@ async function request(key:string,query="",body?:unknown){
 }
 const pendingReceipt="mfoa-receipt-return";
 function ReceiptDownload({ticket,customer,automatic}:{ticket:Receipt,customer:Customer|null,automatic:boolean}){
-  const [file,setFile]=useState<{url:string,name:string}>();
+  const [file,setFile]=useState<{url:string,name:string,qr:string}>();
   const [error,setError]=useState(false),[retry,setRetry]=useState(0);
   const link=useRef<HTMLAnchorElement>(null);
   const triggered=useRef(false);
@@ -64,7 +64,7 @@ function ReceiptDownload({ticket,customer,automatic}:{ticket:Receipt,customer:Cu
         const pdf=await createReceiptFile(ticket,deviceKey(customer));
         if(disposed)return;
         url=URL.createObjectURL(pdf.blob);
-        setFile({url,name:pdf.name});
+        setFile({url,name:pdf.name,qr:pdf.qr});
       }catch{if(!disposed)setError(true)}
     }
     void prepare();
@@ -83,6 +83,16 @@ function ReceiptDownload({ticket,customer,automatic}:{ticket:Receipt,customer:Cu
     }
   },[file,automatic,ticket.id]);
   return <>
+    {file&&<div className="cinema-stub">
+      <div>
+        <small>Culture Parc · {venues[ticket.booking.city??"bz"].city}</small>
+        <strong>{ticket.booking.title}</strong>
+        <span>{dateTime(ticket.booking.show)} · {ticket.booking.show.version}</span>
+        {!!ticket.booking.seats?.length&&<b>Fauteuils · {ticket.booking.seats.join(", ")}</b>}
+        <strong>{format(ticket.total)}</strong>
+      </div>
+      <div><img src={file.qr} alt="QR code du reçu"/><small>{ticket.status==="paid"?"Payé":"Simulation"}</small></div>
+    </div>}
     {file?<a ref={link} className="primary full" href={file.url} download={file.name}><Download/>Télécharger mon reçu PDF</a>
       :error?<><p className="notice" role="alert">Le reçu n’a pas pu être préparé. Votre achat est enregistré.</p>
         <button className="primary full" onClick={()=>{setError(false);setRetry(n=>n+1)}}><RotateCw/>Réessayer</button></>
@@ -372,9 +382,8 @@ export default function Cinema({programmeActive=false,calendars,initialDay}:{pro
         <button className="primary full" disabled={!quote||expired(selected)} onClick={()=>open("places")}>{total>1?"Choisir mes places":"Choisir ma place"}</button>
       </>}
       {panel==="places"&&quote&&<>
-        <h2 id="dialog-title">{total>1?"Choisir mes places":"Choisir ma place"}</h2>
-        <p className="seat-caption">{film.title} · {venue.city}<br/>{dateTime(selected)} · {selected.version}</p>
-        <SeatPicker count={total} seats={seats} setSeats={setSeats} conflict={err}
+        <h2 className="sr-only" id="dialog-title">{total>1?"Choisir mes places":"Choisir ma place"}</h2>
+        <SeatPicker film={film.title} city={venue.city} when={dateTime(selected)+" · "+selected.version} amount={format(quote.booking.charges.subtotal)} count={total} seats={seats} setSeats={setSeats} conflict={err}
           query={new URLSearchParams({city,film:film.id,show:String(index),revision:String(calendar.revision)}).toString()}
           session={sessionId(city,film.id,selected)} back={()=>open("choix")} next={()=>open("coordonnees")}/>
       </>}
@@ -439,7 +448,7 @@ export default function Cinema({programmeActive=false,calendars,initialDay}:{pro
         </>:<div className="receipt-success">
           <div className="receipt-check"><Check aria-hidden="true"/></div>
           <h2 id="dialog-title">{receipt.status==="paid"?"Paiement réussi":"Paiement simulé avec succès"}</h2>
-          {receipt.booking.seats?.length&&<p>Fauteuils · <strong>{receipt.booking.seats.join(", ")}</strong></p>}
+
           <ReceiptDownload key={receipt.id} ticket={receipt} customer={customer} automatic={automaticReceipt}/>
         </div>}
         <button className="back" disabled={busy} onClick={()=>loadTickets()}>Tous mes billets</button>
