@@ -1,7 +1,7 @@
 import * as T from "three";
 import {mergeGeometries} from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import {seatRows} from "@/lib/programme";
-import {places,half,aisle,width,pitch,rise} from "./room-layout";
+import {screen,places,aisleOffset,aisle,width,pitch,rise} from "./room-layout";
 import {installSeats} from "./cinema-chair";
 import {acousticPanel,canvasMap,carpetMap,diffuser,halo,welcomeScreen} from "./cinema-surfaces";
 
@@ -49,26 +49,27 @@ export function theatre(city:string,refresh:()=>void){
     const g=c.createRadialGradient(512,210,0,512,210,556);
     g.addColorStop(0,"#625f60");g.addColorStop(1,"#1b191d");c.fillStyle=g;c.fillRect(0,0,1024,512);
   }));
-  plane(0,0,3.44,13.3,5.81,stage,0,-pi/2);
-  box(0,-.12,-1.52,13.32,.22,16,dark);
-  box(0,top-.21,-8.85,13.3,.42,1.36,grey);
-  const bank=half-aisle/2;
+  plane(0,0,4.17,18.8,7.26,stage,0,-pi/2);
+  box(0,-.12,-.8,18.8,.22,17.5,dark);
+  box(0,top-.21,-8.85,18.8,.42,1.36,grey);
+  const inner=aisleOffset-aisle/2,outer=aisleOffset+aisle/2;
   places.forEach(p=>plane(p.x,p.y+.002,p.z,width,pitch,rug,0,-pi/2));
   for(let i=0;i<seatRows.length;i++){
     const y=i*rise,z=-pitch*i;
+    box(0,y-1.35,z,2*inner,2.7,pitch,dark);
     for(const sign of [-1,1]){
-      box(sign*(aisle+bank)/2,y-1.35,z,bank,2.7,pitch,dark);
-      box(sign*(half+6.63)/2,y-1.35,z,6.63-half,2.7,pitch,dark);
-    }
-    for(const f of [0,1]){
-      const sy=y-(i?f*rise/2:0),sz=z+(f-.5)*pitch/2,edge=sz+pitch/4;
-      box(0,sy-.19,sz,aisle,.38,pitch/2,dark);
-      plane(0,sy+.002,sz,aisle,pitch/2,tread,0,-pi/2);
-      if(!i)continue;
-      box(0,sy-.008,edge-.014,aisle,.021,.032,grey);
-      add(new T.CylinderGeometry(.026,.028,.009,12),steel,0,sy-.08,edge+.004,pi/2);
-      add(new T.CircleGeometry(.016,12),marker,0,sy-.08,edge+.01);
-      glow(scene,0,sy-.08,edge+.022,.27,glint);
+      box(sign*(outer+9.36)/2,y-1.35,z,9.36-outer,2.7,pitch,dark);
+      const x=sign*aisleOffset;
+      for(const f of [0,1]){
+        const sy=y-(i?f*rise/2:0),sz=z+(f-.5)*pitch/2,edge=sz+pitch/4;
+        box(x,sy-.19,sz,aisle,.38,pitch/2,dark);
+        plane(x,sy+.002,sz,aisle,pitch/2,tread,0,-pi/2);
+        if(!i)continue;
+        box(x,sy-.008,edge-.014,aisle,.021,.032,grey);
+        add(new T.CylinderGeometry(.026,.028,.009,12),steel,x,sy-.08,edge+.004,pi/2);
+        add(new T.CircleGeometry(.016,12),marker,x,sy-.08,edge+.01);
+        glow(scene,x,sy-.08,edge+.022,.27,glint);
+      }
     }
   }
   const sign=cloth(canvasMap(256,80,c=>{
@@ -95,57 +96,57 @@ export function theatre(city:string,refresh:()=>void){
     panel(.94,1.23,.035,.15,.23,red);panel(.94,1.22,.044,.054,.112,steel);
     panel(.94,.64,.048,.18,.48,red);panel(.94,.65,.05,.16,.14,steel);
   }
-  for(let j=-4;j<=4;j++)plane(j*1.5,4,-9.36,1.5,8,wall);
-  door(0,top,-9.36,0);
+  for(let j=-6;j<=6;j++)plane(j*1.5,4,-9.36,1.5,8,wall);
+  for(const s of [-1,1])door(s*aisleOffset,top,-9.36,0);
   const glass=cloth(canvasMap(128,128,c=>{
     const g=c.createLinearGradient(0,0,128,128);
     ["#161924","#474b5f","#171922","#252636"].forEach((v,i)=>g.addColorStop(i/3,v));
     c.fillStyle=g;c.fillRect(0,0,128,128);
   }));
-  for(const x of [-3.7,-2.54]){
+  for(const x of [-.61,.61]){
     box(x,4.91,-9.28,.95,.81,.19,black);
     plane(x,4.91,-9.17,.78,.65,glass);
   }
   for(const s of [-1,1]){
     const angle=-s*pi/2;
-    for(let i=0;i<10;i++)plane(s*6.62,4,5.6-i*1.58,1.58,8,wall,angle);
-    door(s*6.62,0,3.49,angle);
+    for(let i=0;i<11;i++)plane(s*9.35,4,7.2-i*1.58,1.58,8,wall,angle);
+    door(s*9.35,0,4.45,angle);
     for(let j=0;j<4;j++){
       const z=1.58-2.91*j,y=2.04+.66*j;
-      plane(s*6.57,y,z,1.03,1.03,tile,angle);
-      box(s*6.43,y+1.43,z-.95,.36,.84,.55,dark);
-      plane(s*6.24,y+1.43,z-.95,.5,.77,black,angle);
+      plane(s*9.3,y,z,1.03,1.03,tile,angle);
+      box(s*9.16,y+1.43,z-.95,.36,.84,.55,dark);
+      plane(s*8.97,y+1.43,z-.95,.5,.77,black,angle);
     }
   }
   batch(scene);
   const bulbs=flat(0xfff2cf);
-  box(0,7.88,-1.56,13.4,.1,15.83,black);
-  for(let j=0;j<14;j++){
-    const z=5.72-j*1.11;
-    box(0,7.67,z,13.245,.26,1.015,dark);
-    if(j%2===0)for(const x of [-4.7,-1.65,1.65,4.7]){
+  box(0,7.88,-.8,18.9,.1,17.3,black);
+  for(let j=0;j<15;j++){
+    const z=6.94-j*1.11;
+    box(0,7.67,z,18.72,.26,1.015,dark);
+    if(j%2===0)for(const x of [-7.52,-4.7,-1.65,1.65,4.7,7.52]){
       add(new T.CylinderGeometry(.142,.142,.025,16),grey,x,7.533,z);
       add(new T.CircleGeometry(.093,16),bulbs,x,7.516,z,pi/2);
       glow(ceiling,x,7.46,z,1.86,bloom);
     }
   }
   batch(ceiling);
-  box(0,3.9,6.33,13.38,8,.15,black);
-  box(0,3.85,6.17,11.58,5.52,.1,dark);
-  for(let i=-4;i<=4;i++){
+  box(0,3.9,screen.z+.24,18.9,8,.15,black);
+  box(0,screen.y,screen.z+.08,screen.w+.22,screen.h+.2,.1,dark);
+  for(let i=-5;i<=5;i++){
     const x=i*1.44;
-    add(new T.CylinderGeometry(.034,.04,.775,12),black,x,.387,5.32);
-    add(new T.CylinderGeometry(.14,.16,.04,16),black,x,.021,5.32);
+    add(new T.CylinderGeometry(.034,.04,.775,12),black,x,.387,6.82);
+    add(new T.CylinderGeometry(.14,.16,.04,16),black,x,.021,6.82);
   }
-  box(0,.733,5.32,11.52,.054,.031,red);
+  box(0,.733,6.82,14.4,.054,.031,red);
   const intro=welcomeScreen(city,refresh),lightbox=cloth(intro.map);
-  plane(0,3.85,6.09,11.36,5.325,lightbox,pi);
+  plane(0,3.85,6.09,11.36,6.825,lightbox,pi);
   batch(proscenium);
   const video=document.createElement("video");
   video.muted=true;video.loop=true;video.playsInline=true;video.preload="none";video.src="/bandeaux/projection.mp4";
   const clip=new T.VideoTexture(video);clip.colorSpace=T.SRGBColorSpace;
-  const projection=new T.Mesh(new T.PlaneGeometry(11.36,4.72),cloth(clip));
-  projection.rotation.y=pi;projection.position.set(0,3.85,6.07);proscenium.add(projection);
+  const projection=new T.Mesh(new T.PlaneGeometry(screen.w,screen.w/2.4),cloth(clip));
+  projection.rotation.y=pi;projection.position.set(0,screen.y,screen.z-.02);proscenium.add(projection);
   function lights(value:number){
     for(const m of [wall,tile,rug,tread,stage,doorPanel,glass])m.color.setScalar(.042+.958*value);
     key.intensity=2.17*value;fill.intensity=.052+1.08*value;

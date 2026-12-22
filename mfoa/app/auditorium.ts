@@ -1,11 +1,12 @@
 import * as T from "three";
-import {half,pitch,rise,width,places,zones} from "./room-layout";
+import {screen,aisleOffset,half,pitch,rise,width,places,zones} from "./room-layout";
 import {theatre} from "./theatre-model";
 
-export type RoomState={aisleView:boolean,zone:number,seat:string,taken:string[],selection:string[],lit:boolean};
+export type RoomState={aisleView:-1|0|1,zone:number,seat:string,taken:string[],selection:string[],lit:boolean};
 type Pose={x:number,y:number,z:number,yaw:number,tilt:number,span:number};
 const clamp=T.MathUtils.clamp;
 const blend=T.MathUtils.lerp;
+const blockOffset=half-3*width;
 const ease=(v:number)=>v*v*(3-2*v);
 
 export function createRoom(canvas:HTMLCanvasElement,layer:HTMLDivElement,city:string,notify:(id:string)=>void){
@@ -13,39 +14,39 @@ export function createRoom(canvas:HTMLCanvasElement,layer:HTMLDivElement,city:st
   const room=theatre(city,invalidate);
   const camera=new T.PerspectiveCamera(55,1,.035,55);
   const reduce=matchMedia("(prefers-reduced-motion: reduce)");
-  let state:RoomState={aisleView:false,zone:-1,seat:"",taken:[],selection:[],lit:true};
+  let state:RoomState={aisleView:0,zone:-1,seat:"",taken:[],selection:[],lit:true};
   let spanX=1,spanY=1,frame=0,hover="",light=1,dragYaw=0,dragTilt=0,slide=0;
   let motion:{from:Pose,start:number,duration:number,fly:boolean}|null=null;
   function destination():Pose{
     const aspect=camera.aspect;
-    if(state.aisleView)return {x:0,y:1.83,z:1.54,yaw:dragYaw,tilt:.066+dragTilt,span:Math.max(.398,.55/aspect)};
+    if(state.aisleView)return {x:state.aisleView*aisleOffset,y:1.83,z:1.54,yaw:dragYaw,tilt:.066+dragTilt,span:Math.max(.398,.55/aspect)};
     const chair=places.find(p=>p.id===state.seat);
     if(chair){
-      const distance=6.09-chair.z;
+      const distance=screen.z-chair.z;
       const y=chair.y+1.32;
-      // The near screen corner sits much higher in the field of view at A1 / A14.
+      // The near screen corner sits much higher in the field of view at A1 / A21.
       const bearing=Math.atan2(chair.x,distance);
-      const depth=distance*Math.cos(bearing)-(5.68-Math.abs(chair.x))*Math.abs(Math.sin(bearing));
-      const upper=Math.atan2(6.5125-y,depth),lower=Math.atan2(1.1875-y,depth);
-      const tilt=Math.max(Math.atan2(3.03-y,Math.hypot(distance,chair.x)),(upper+lower)*.5-.052);
+      const depth=distance*Math.cos(bearing)-(screen.w/2-Math.abs(chair.x))*Math.abs(Math.sin(bearing));
+      const upper=Math.atan2(screen.y+screen.h/2-y,depth),lower=Math.atan2(screen.y-screen.h/2-y,depth);
+      const tilt=Math.max(Math.atan2(screen.y-.96-y,Math.hypot(distance,chair.x)),(upper+lower)*.5-.052);
       return {x:chair.x,y,z:chair.z-.059,
         yaw:-Math.PI-bearing+dragYaw,
         tilt:tilt+dragTilt,
-        span:Math.max(.37,Math.tan(upper-tilt)*1.28,Math.tan(tilt-lower)*1.46,.68/aspect,Math.min(1.16,6.55/distance)/aspect)};
+        span:Math.max(.37,Math.tan(upper-tilt)*1.28,Math.tan(tilt-lower)*1.46,.68/aspect,Math.min(1.16,(screen.w*.6)/distance)/aspect)};
     }
     const zone=zones[state.zone];
-    if(!zone)return {x:0,y:7.28,z:6.5,yaw:0,tilt:-.515,span:Math.max(.50,.695/aspect)};
+    if(!zone)return {x:0,y:8.75,z:8.95,yaw:0,tilt:-.525,span:Math.max(.465,.849/aspect)};
     const center=(zone.first+zone.last)/2;
     const narrow=aspect<1.2;
     return narrow?
       {x:-1.55+slide,y:5.95+rise*center,z:4.88-center*pitch,yaw:-.30,tilt:-.793,span:.49/aspect}:
-      {x:-5.45,y:7+rise*center,z:8.54-center*pitch,yaw:-.583,tilt:-.591,span:Math.max(.45,.724/aspect)};
+      {x:-4.65,y:8.12+rise*center,z:10.52-center*pitch,yaw:-.39,tilt:-.575,span:Math.max(.435,.807/aspect)};
   }
   let pose=destination();
   function move(fly:boolean,previousSeat=""){
     dragYaw=dragTilt=slide=0;hover="";
     if(previousSeat&&state.zone>=0&&!state.seat&&camera.aspect<1.2){
-      slide=clamp(places.find(p=>p.id===previousSeat)?.x??0,-3.75,3.75);
+      slide=clamp(places.find(p=>p.id===previousSeat)?.x??0,-blockOffset,blockOffset);
     }
     const dest=destination();
     const from={...pose};
@@ -127,8 +128,8 @@ export function createRoom(canvas:HTMLCanvasElement,layer:HTMLDivElement,city:st
     camera.rotation.set(pose.tilt,pose.yaw,0,"YXZ");
     camera.fov=2*Math.atan(pose.span)*180/Math.PI;
     camera.updateProjectionMatrix();camera.updateMatrixWorld();
-    room.proscenium.visible=pose.z<6.05;
-    room.ceiling.visible=pose.y<6.65&&pose.z<6.05;
+    room.proscenium.visible=pose.z<screen.z-.04;
+    room.ceiling.visible=pose.y<6.65&&pose.z<screen.z-.04;
     renderer.render(room.scene,camera);
     align();
     if(motion||light!==target)invalidate();
@@ -166,7 +167,7 @@ export function createRoom(canvas:HTMLCanvasElement,layer:HTMLDivElement,city:st
     if(state.aisleView||state.seat){
       dragYaw=gesture.angle+dx/spanX*3.35;
       dragTilt=clamp(gesture.pitch+dy/spanY*1.65,-.86,.72);
-    }else slide=clamp(gesture.slide-dx/spanX*6.6,-3.75,3.75);
+    }else slide=clamp(gesture.slide-dx/spanX*6.6,-blockOffset,blockOffset);
     invalidate();
   }
   function end(){gesture=undefined}
@@ -175,7 +176,7 @@ export function createRoom(canvas:HTMLCanvasElement,layer:HTMLDivElement,city:st
     else if(e.key==="ArrowLeft"||e.key==="ArrowRight"){
       const dir=e.key==="ArrowRight"?1:-1;
       if(state.aisleView||state.seat)dragYaw-=dir*.15;
-      else slide=clamp(slide+dir*.6,-3.75,3.75);
+      else slide=clamp(slide+dir*.6,-blockOffset,blockOffset);
     }else return;
     e.preventDefault();invalidate();
   }
@@ -187,7 +188,14 @@ export function createRoom(canvas:HTMLCanvasElement,layer:HTMLDivElement,city:st
   host.addEventListener("pointercancel",end);
   host.addEventListener("keydown",key);
   canvas.addEventListener("webglcontextlost",lost);
-  return {set,highlight,center(){move(false)},dispose(){
+  return {set,highlight,
+    showBlock(direction:number){
+      if(state.seat||state.zone<0)return;
+      slide=direction*blockOffset;
+      motion=reduce.matches?null:{from:{...pose},start:performance.now(),duration:420,fly:false};
+      invalidate();
+    },
+    center(){move(false)},dispose(){
     observer.disconnect();cancelAnimationFrame(frame);
     host.removeEventListener("pointerdown",start);host.removeEventListener("pointermove",drag);
     host.removeEventListener("pointerup",end);host.removeEventListener("pointercancel",end);

@@ -1,6 +1,6 @@
 import {useEffect,useEffectEvent,useRef,useState,type Dispatch,type SetStateAction} from "react";
 import {ArrowLeft,ArrowRight,Lightbulb,RotateCcw,Grid2X2,Armchair,View} from "lucide-react";
-import {seatRows,seatNumbers} from "@/lib/programme";
+import {seatBlocks,seatRows,seatNumbers} from "@/lib/programme";
 import {places,zones} from "./room-layout";
 import type {createRoom,RoomState} from "./auditorium";
 import "./seats.css";
@@ -11,9 +11,10 @@ export default function SeatPicker({film,city,when,amount,count,seats,setSeats,q
   const [taken,setTaken]=useState<string[]|null>(null);
   const [failure,setFailure]=useState(""),[notice,message]=useState(conflict);
   const [preview,view]=useState(""),[zone,focusZone]=useState(-1);
-  const [aisleView,setAisleView]=useState(false);
+  const [aisleView,setAisleView]=useState<RoomState["aisleView"]>(0);
   const [lit,lights]=useState(true),[flat,simple]=useState(false),[unsupported,fallback]=useState(false);
   const [ready,loaded]=useState(false),[attempt,retry]=useState(0);
+  const mapScroll=useRef<HTMLDivElement>(null);
   const canvas=useRef<HTMLCanvasElement>(null),layer=useRef<HTMLDivElement>(null);
   const room=useRef<ReturnType<typeof createRoom>|null>(null);
   const current=seats.includes(preview)?preview:"";
@@ -22,7 +23,7 @@ export default function SeatPicker({film,city,when,amount,count,seats,setSeats,q
   const initial=useEffectEvent(():RoomState=>({aisleView,zone,seat:current,taken:taken||[],selection:seats,lit}));
   useEffect(()=>{
     let disposed=false;
-    function fail(){if(!disposed){setAisleView(false);fallback(true);simple(true);lights(true);view("")}}
+    function fail(){if(!disposed){setAisleView(0);fallback(true);simple(true);lights(true);view("")}}
     import("./auditorium").then(({createRoom})=>{
       if(disposed)return;
       room.current=createRoom(canvas.current!,layer.current!,city,fail);
@@ -59,7 +60,7 @@ export default function SeatPicker({film,city,when,amount,count,seats,setSeats,q
     return ()=>{controller.abort();clearTimeout(timer)};
   },[query,session,attempt]);
   function changeZone(n:number){
-    setAisleView(false);focusZone(n);view("");lights(true);message("");
+    setAisleView(0);focusZone(n);view("");lights(true);message("");
   }
   function look(id:string){
     const seat=places.find(p=>p.id===id)!;
@@ -86,12 +87,12 @@ export default function SeatPicker({film,city,when,amount,count,seats,setSeats,q
     </div>
   }
   const available=(a:number,b:number)=>places.filter(p=>p.r>=a&&p.r<=b&&!taken?.includes(p.id)).length;
-  const heading=flat?"Plan numéroté":aisleView?"Allée centrale":current?"Rang "+current[0]+" · Place "+current.slice(1):band?.title??"Salle 1";
+  const heading=flat?"Plan numéroté":aisleView?(aisleView<0?"Allée gauche":"Allée droite"):current?"Rang "+current[0]+" · Place "+current.slice(1):band?.title??"Salle 1";
   const canContinue=!!taken&&!failure&&full&&!seats.some(s=>taken.includes(s));
-  const goBack=()=>{if(flat&&!unsupported)simple(false);else if(aisleView)setAisleView(false);else if(current)changeZone(zone);else if(band&&!flat)changeZone(-1);else back()};
+  const goBack=()=>{if(flat&&!unsupported)simple(false);else if(aisleView)setAisleView(0);else if(current)changeZone(zone);else if(band&&!flat)changeZone(-1);else back()};
   return <section className={"seat-picker"+(flat?" flat":"")+(current||aisleView?" inside":"")}>
     <div className="room-stage">
-      <canvas ref={canvas} tabIndex={flat?-1:0} aria-label={aisleView?"Vue de l’allée":current?"Vue depuis "+current:"Plan de la salle en 3D"}/>
+      <canvas ref={canvas} tabIndex={flat?-1:0} aria-label={aisleView?heading:current?"Vue depuis "+current:"Plan de la salle en 3D"}/>
       <div ref={layer} className="room-targets">
         {!aisleView&&!flat&&!current&&(band?places.filter(p=>p.r>=band.first&&p.r<=band.last).map(({id,r})=>
           target(id,"Rang "+seatRows[r]+" · Place "+id.slice(1),seats.includes(id)?"Retirer":"Fauteuil libre",()=>pick(id),taken?.includes(id))
@@ -111,8 +112,9 @@ export default function SeatPicker({film,city,when,amount,count,seats,setSeats,q
     </div>
     {flat&&<div className="room-flat">
       {unsupported&&<p>3D indisponible sur cet appareil. Sélectionnez votre fauteuil sur le plan.</p>}
-      <div className="room-scroll"><div><strong>ÉCRAN</strong>
-      {seatRows.map(r=><div key={r}><b>{r}</b>{seatNumbers.map(n=><button key={n} disabled={!taken||taken.includes(r+n)} aria-label={"Rang "+r+" · Place "+n}
+      <div className="room-scroll" ref={mapScroll}><div><strong>ÉCRAN</strong>
+      {seatRows.map(r=><div key={r}><b>{r}</b>{seatNumbers.map(n=><button key={n}
+        style={{gridColumn:1+n+Number(n>seatBlocks[0])+Number(n>seatBlocks[0]+seatBlocks[1])}} disabled={!taken||taken.includes(r+n)} aria-label={"Rang "+r+" · Place "+n}
         aria-pressed={seats.includes(r+n)} onClick={()=>pick(r+n)}>{n}</button>)}</div>)}</div></div>
     </div>}
     <div className="room-bottom">
@@ -127,9 +129,18 @@ export default function SeatPicker({film,city,when,amount,count,seats,setSeats,q
           <button aria-label={"Vue depuis "+id} onClick={()=>look(id)} disabled={unsupported}><Armchair/>{id}</button>
           <button aria-label={"Retirer "+id} onClick={()=>pick(id)}>×</button>
         </div>)}</div>}
-        {!flat&&!band&&!aisleView&&ready&&<button className="aisle-button" onClick={()=>setAisleView(true)}><View/>Vue de l’allée</button>}
-        {current||aisleView?<button onClick={()=>room.current?.center()}><RotateCcw/>Recentrer</button>:
-          band&&!flat?<span className="touch-tip">Faites glisser pour explorer la rangée</span>:null}
+        {(flat||(band&&!current))&&<div className="block-tools" aria-label="Blocs de fauteuils" role="group">
+          {["Gauche","Centre","Droite"].map((name,i)=><button key={name} onClick={()=>{
+            const map=mapScroll.current;
+            if(flat&&map)map.scrollLeft=(map.scrollWidth-map.clientWidth)*i/2;
+            else room.current?.showBlock(i-1);
+          }}>{name}</button>)}
+        </div>}
+        {!flat&&!band&&!aisleView&&ready&&<div className="aisle-views">
+          <button onClick={()=>setAisleView(-1)}><View/>Allée gauche</button>
+          <button onClick={()=>setAisleView(1)}><View/>Allée droite</button>
+        </div>}
+        {(current||!!aisleView)&&<button onClick={()=>room.current?.center()}><RotateCcw/>Recentrer</button>}
         {current&&!lit&&<small>Tears of Steel · Blender Foundation</small>}
       </div>
       <div className="room-next">

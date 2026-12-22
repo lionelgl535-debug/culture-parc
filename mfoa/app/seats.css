@@ -34,7 +34,7 @@ dialog:has(.seat-picker) .close{z-index:5;top:max(env(safe-area-inset-top),20px)
 .room-info p{font-size:11px;line-height:1.5;letter-spacing:.07em}
 .room-info button{margin-top:4px}
 .room-middle{display:flex;align-items:center;flex-direction:column;gap:4px;max-width:40%}
-.room-middle small,.room-next small,.touch-tip{color:#ddd6d7;font-size:12px;font-weight:550}
+.room-middle small,.room-next small{color:#ddd6d7;font-size:12px;font-weight:550}
 .room-chips{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;max-width:455px}
 .room-chips>div{background:#191317e0;border:1px solid #ffffff44;border-radius:9px;display:flex}
 .room-chips button:first-child{padding-left:10px}
@@ -47,20 +47,23 @@ dialog:has(.seat-picker) .close{z-index:5;top:max(env(safe-area-inset-top),20px)
 .room-bar button:hover,.room-bottom button:hover,.room-next button:not(:disabled):hover{color:var(--gold)}
 .room-alert{position:absolute;bottom:95%;left:50%;transform:translateX(-50%);border-radius:9px;padding:10px 16px;color:#ffe1ac;background:#271911fa;max-width:90%;width:max-content}
 .room-alert button{text-decoration:underline}
-.touch-tip{display:none}
+.block-tools{display:none}
+.block-tools button{border-radius:8px;color:#fff;background:#18171b;border:1px solid #ffffff40;padding:0 12px}
+.block-tools button:active{border-color:var(--gold)}
+.room-scroll b{position:sticky;left:0;background:#070609;z-index:1}
+@media(max-width:750px){.flat .block-tools{display:flex;gap:6px}}
 .flat .room-stage{display:none}
 .room-flat{position:absolute;inset:13% 4% 23%;display:grid;align-content:center;overflow:auto}
 .room-flat p{margin:0 auto 8px;text-align:center;font-size:13px;color:#ddd}
 .room-scroll{overflow:auto}
-.room-scroll>div{margin:auto;min-width:450px;width:min(760px,100%)}
+.room-scroll>div{margin:auto;min-width:680px;width:min(930px,100%)}
 .room-scroll strong{display:block;border-top:2px solid #ffffffa8;border-radius:50%;padding:10px;text-align:center;letter-spacing:.22em;font-size:10px}
-.room-scroll>div>div{display:grid;grid-template-columns:repeat(8,1fr) .66fr repeat(7,1fr);gap:4px;margin:4px;align-items:center;text-align:center}
-.room-scroll button:nth-of-type(8){grid-column:10}
+.room-scroll>div>div{display:grid;grid-template-columns:repeat(7,1fr) .65fr repeat(9,1fr) .65fr repeat(6,1fr);gap:4px;margin:4px;align-items:center;text-align:center}
 .room-scroll button{padding:5px 0;min-height:28px;height:min(4.2vh,44px);font-size:13px;background:#a51126;border-radius:7px;font-weight:bold}
 .room-scroll button:disabled{background:#444}
 .room-scroll button[aria-pressed=true]{background:var(--gold);color:black}
 @media(max-aspect-ratio:6/5){
- .touch-tip{display:block;text-align:center}
+ .seat-picker:not(.flat) .block-tools{display:flex;gap:6px}
  .room-stage{height:min(84%,116vw);top:46%;transform:translateY(-50%)}
  .room-stage:after{background:linear-gradient(#070609,transparent 16%,transparent 84%,#070609)}
  .room-bottom{flex-wrap:wrap;gap:10px;padding-bottom:max(env(safe-area-inset-bottom),20px)}
@@ -118,4 +121,5 @@ dialog:has(.seat-picker) .close{z-index:5;top:max(env(safe-area-inset-top),20px)
  .cinema-stub strong{font-size:1rem}
 }
 
-.room-middle .aisle-button{border:1px solid #fffc;border-radius:24px;background:#09090bc9;padding:9px 15px;color:white}
+.aisle-views{display:flex;gap:8px}
+.aisle-views button{border:1px solid #ffffff80;border-radius:24px;background:#09090bc9;padding:8px 11px;color:white}

@@ -74,11 +74,14 @@ test("Les jours disparaissent à minuit à Brazzaville, même au changement d’
   assert.equal(availableDays(range,"2026-12-29").length,4);
 });
 
-test("La salle de la vidéo comporte 8 rangées de 14 places, de A1 à H14",async()=>{
-  const {seatRows,seatNumbers,validSeats}=await import("../lib/programme.ts");
+test("Trois blocs de 6, 9 et 6 fauteuils sur chaque rangée de A1 à H21",async()=>{
+  const {seatBlocks,seatRows,seatNumbers,validSeats}=await import("../lib/programme.ts");
+  assert.deepEqual(seatBlocks,[6,9,6]);
+  assert.equal(seatNumbers.length,21);
   const seats=seatRows.flatMap(r=>seatNumbers.map(n=>r+n));
-  assert.equal(seats.length,112);
-  assert.equal(new Set(seats).size,112);
+  assert.equal(seats.length,168);
+  assert.equal(new Set(seats).size,168);
   assert(validSeats(["A1","G6","H14"],3));
-  for(const id of ["A0","I1","H15","G06"])assert(!validSeats([id],1));
+  assert(validSeats(["A6","A7","A15","A16","H21"],5));
+  for(const id of ["A0","I1","H22","G06"])assert(!validSeats([id],1));
 });
