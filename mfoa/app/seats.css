@@ -48,13 +48,14 @@ dialog:has(.seat-picker) .close{z-index:5;top:max(env(safe-area-inset-top),20px)
 .room-alert{position:absolute;bottom:95%;left:50%;transform:translateX(-50%);border-radius:9px;padding:10px 16px;color:#ffe1ac;background:#271911fa;max-width:90%;width:max-content}
 .room-alert button{text-decoration:underline}
 .touch-tip{display:none}
-.flat .room-stage{visibility:hidden}
+.flat .room-stage{display:none}
 .room-flat{position:absolute;inset:13% 4% 23%;display:grid;align-content:center;overflow:auto}
 .room-flat p{margin:0 auto 8px;text-align:center;font-size:13px;color:#ddd}
 .room-scroll{overflow:auto}
 .room-scroll>div{margin:auto;min-width:450px;width:min(760px,100%)}
 .room-scroll strong{display:block;border-top:2px solid #ffffffa8;border-radius:50%;padding:10px;text-align:center;letter-spacing:.22em;font-size:10px}
-.room-scroll>div>div{display:grid;grid-template-columns:repeat(15,1fr);gap:4px;margin:4px;align-items:center;text-align:center}
+.room-scroll>div>div{display:grid;grid-template-columns:repeat(8,1fr) .66fr repeat(7,1fr);gap:4px;margin:4px;align-items:center;text-align:center}
+.room-scroll button:nth-of-type(8){grid-column:10}
 .room-scroll button{padding:5px 0;min-height:28px;height:min(4.2vh,44px);font-size:13px;background:#a51126;border-radius:7px;font-weight:bold}
 .room-scroll button:disabled{background:#444}
 .room-scroll button[aria-pressed=true]{background:var(--gold);color:black}
@@ -116,3 +117,5 @@ dialog:has(.seat-picker) .close{z-index:5;top:max(env(safe-area-inset-top),20px)
  .cinema-stub>div{padding:12px}
  .cinema-stub strong{font-size:1rem}
 }
+
+.room-middle .aisle-button{border:1px solid #fffc;border-radius:24px;background:#09090bc9;padding:9px 15px;color:white}

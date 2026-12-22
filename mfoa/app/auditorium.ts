@@ -2,42 +2,51 @@ import * as T from "three";
 import {half,pitch,rise,width,places,zones} from "./room-layout";
 import {theatre} from "./theatre-model";
 
-export type RoomState={zone:number,seat:string,taken:string[],selection:string[],lit:boolean};
+export type RoomState={aisleView:boolean,zone:number,seat:string,taken:string[],selection:string[],lit:boolean};
 type Pose={x:number,y:number,z:number,yaw:number,tilt:number,span:number};
 const clamp=T.MathUtils.clamp;
 const blend=T.MathUtils.lerp;
 const ease=(v:number)=>v*v*(3-2*v);
 
-export function createRoom(canvas:HTMLCanvasElement,layer:HTMLDivElement,notify:(id:string)=>void){
+export function createRoom(canvas:HTMLCanvasElement,layer:HTMLDivElement,city:string,notify:(id:string)=>void){
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:"low-power"});
-  const room=theatre();
+  const room=theatre(city,invalidate);
   const camera=new T.PerspectiveCamera(55,1,.035,55);
   const reduce=matchMedia("(prefers-reduced-motion: reduce)");
-  let state:RoomState={zone:-1,seat:"",taken:[],selection:[],lit:true};
+  let state:RoomState={aisleView:false,zone:-1,seat:"",taken:[],selection:[],lit:true};
   let spanX=1,spanY=1,frame=0,hover="",light=1,dragYaw=0,dragTilt=0,slide=0;
   let motion:{from:Pose,start:number,duration:number,fly:boolean}|null=null;
   function destination():Pose{
     const aspect=camera.aspect;
+    if(state.aisleView)return {x:0,y:1.83,z:1.54,yaw:dragYaw,tilt:.066+dragTilt,span:Math.max(.398,.55/aspect)};
     const chair=places.find(p=>p.id===state.seat);
     if(chair){
       const distance=6.09-chair.z;
       const y=chair.y+1.32;
+      // The near screen corner sits much higher in the field of view at A1 / A14.
+      const bearing=Math.atan2(chair.x,distance);
+      const depth=distance*Math.cos(bearing)-(5.68-Math.abs(chair.x))*Math.abs(Math.sin(bearing));
+      const upper=Math.atan2(6.5125-y,depth),lower=Math.atan2(1.1875-y,depth);
+      const tilt=Math.max(Math.atan2(3.03-y,Math.hypot(distance,chair.x)),(upper+lower)*.5-.052);
       return {x:chair.x,y,z:chair.z-.059,
-        yaw:-Math.PI-Math.atan2(chair.x,distance)+dragYaw,
-        tilt:Math.atan2(3.60-y,Math.hypot(distance,chair.x))+dragTilt,
-        span:Math.max(.365,.86/aspect,Math.min(1.16,6.25/distance)/aspect)};
+        yaw:-Math.PI-bearing+dragYaw,
+        tilt:tilt+dragTilt,
+        span:Math.max(.37,Math.tan(upper-tilt)*1.28,Math.tan(tilt-lower)*1.46,.68/aspect,Math.min(1.16,6.55/distance)/aspect)};
     }
     const zone=zones[state.zone];
-    if(!zone)return {x:0,y:9.01,z:4.7,yaw:0,tilt:-.765,span:Math.max(.46,.64/aspect)};
+    if(!zone)return {x:0,y:7.28,z:6.5,yaw:0,tilt:-.515,span:Math.max(.50,.695/aspect)};
     const center=(zone.first+zone.last)/2;
     const narrow=aspect<1.2;
     return narrow?
-      {x:-1.55+slide,y:5.95+rise*center,z:4.88-center*pitch,yaw:-.30,tilt:-.793,span:.445/aspect}:
-      {x:-5.45,y:7+rise*center,z:8.54-center*pitch,yaw:-.583,tilt:-.564,span:Math.max(.426,.615/aspect)};
+      {x:-1.55+slide,y:5.95+rise*center,z:4.88-center*pitch,yaw:-.30,tilt:-.793,span:.49/aspect}:
+      {x:-5.45,y:7+rise*center,z:8.54-center*pitch,yaw:-.583,tilt:-.591,span:Math.max(.45,.724/aspect)};
   }
   let pose=destination();
-  function move(fly:boolean){
+  function move(fly:boolean,previousSeat=""){
     dragYaw=dragTilt=slide=0;hover="";
+    if(previousSeat&&state.zone>=0&&!state.seat&&camera.aspect<1.2){
+      slide=clamp(places.find(p=>p.id===previousSeat)?.x??0,-3.75,3.75);
+    }
     const dest=destination();
     const from={...pose};
     from.yaw=dest.yaw+Math.atan2(Math.sin(from.yaw-dest.yaw),Math.cos(from.yaw-dest.yaw));
@@ -51,15 +60,16 @@ export function createRoom(canvas:HTMLCanvasElement,layer:HTMLDivElement,notify:
     invalidate();
   }
   function set(next:RoomState){
-    const changed=state.seat!==next.seat||state.zone!==next.zone;
+    const changed=state.aisleView!==next.aisleView||state.seat!==next.seat||state.zone!==next.zone;
     const flight=!!next.seat||!!state.seat;
     if(next.lit!==state.lit){
       if(!next.lit)void room.video.play().catch(()=>{});
       else room.video.pause();
     }
+    const previousSeat=state.seat;
     state=next;
     if(!layer.querySelector("[data-pick]"))hover="";
-    if(changed)move(flight);
+    if(changed)move(flight,previousSeat);
     else repaint();
   }
   function highlight(id:string){
@@ -72,7 +82,7 @@ export function createRoom(canvas:HTMLCanvasElement,layer:HTMLDivElement,notify:
   }
   // Keep the keyboard/touch targets projected onto the same planes as the visible seats.
   function align(){
-    if(state.seat||motion){layer.style.visibility="hidden";return}
+    if(state.aisleView||state.seat||motion){layer.style.visibility="hidden";return}
     layer.style.visibility="visible";layer.style.pointerEvents="auto";
     for(const el of layer.querySelectorAll<HTMLElement>("[data-pick]")){
       const id=el.dataset.pick!;
@@ -118,6 +128,7 @@ export function createRoom(canvas:HTMLCanvasElement,layer:HTMLDivElement,notify:
     camera.fov=2*Math.atan(pose.span)*180/Math.PI;
     camera.updateProjectionMatrix();camera.updateMatrixWorld();
     room.proscenium.visible=pose.z<6.05;
+    room.ceiling.visible=pose.y<6.65&&pose.z<6.05;
     renderer.render(room.scene,camera);
     align();
     if(motion||light!==target)invalidate();
@@ -141,21 +152,21 @@ export function createRoom(canvas:HTMLCanvasElement,layer:HTMLDivElement,notify:
   observer.observe(canvas);
   let gesture:{x:number,y:number,angle:number,pitch:number,slide:number,dragged:boolean}|undefined;
   function start(e:PointerEvent){
-    if(motion||state.zone<0||!e.isPrimary)return;
+    if(motion||(!state.aisleView&&state.zone<0)||!e.isPrimary)return;
     gesture={x:e.clientX,y:e.clientY,angle:dragYaw,pitch:dragTilt,slide,dragged:false};
   }
   function drag(e:PointerEvent){
     if(!gesture||!e.isPrimary)return;
     const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;
     if(!gesture.dragged&&Math.hypot(dx,dy)<6)return;
-    if(!state.seat&&camera.aspect>=1.2)return;
+    if(!state.aisleView&&!state.seat&&camera.aspect>=1.2)return;
     gesture.dragged=true;
     const parent=canvas.parentElement!;
     if(!parent.hasPointerCapture(e.pointerId))parent.setPointerCapture(e.pointerId);
-    if(state.seat){
+    if(state.aisleView||state.seat){
       dragYaw=gesture.angle+dx/spanX*3.35;
       dragTilt=clamp(gesture.pitch+dy/spanY*1.65,-.86,.72);
-    }else slide=clamp(gesture.slide-dx/spanX*6.6,-3.15,3.15);
+    }else slide=clamp(gesture.slide-dx/spanX*6.6,-3.75,3.75);
     invalidate();
   }
   function end(){gesture=undefined}
@@ -163,8 +174,8 @@ export function createRoom(canvas:HTMLCanvasElement,layer:HTMLDivElement,notify:
     if(e.key==="Home"){slide=dragTilt=dragYaw=0}
     else if(e.key==="ArrowLeft"||e.key==="ArrowRight"){
       const dir=e.key==="ArrowRight"?1:-1;
-      if(state.seat)dragYaw-=dir*.15;
-      else slide=clamp(slide+dir*.6,-3.15,3.15);
+      if(state.aisleView||state.seat)dragYaw-=dir*.15;
+      else slide=clamp(slide+dir*.6,-3.75,3.75);
     }else return;
     e.preventDefault();invalidate();
   }

@@ -1,5 +1,5 @@
 import {useEffect,useEffectEvent,useRef,useState,type Dispatch,type SetStateAction} from "react";
-import {ArrowLeft,ArrowRight,Lightbulb,RotateCcw,Grid2X2,Armchair} from "lucide-react";
+import {ArrowLeft,ArrowRight,Lightbulb,RotateCcw,Grid2X2,Armchair,View} from "lucide-react";
 import {seatRows,seatNumbers} from "@/lib/programme";
 import {places,zones} from "./room-layout";
 import type {createRoom,RoomState} from "./auditorium";
@@ -11,6 +11,7 @@ export default function SeatPicker({film,city,when,amount,count,seats,setSeats,q
   const [taken,setTaken]=useState<string[]|null>(null);
   const [failure,setFailure]=useState(""),[notice,message]=useState(conflict);
   const [preview,view]=useState(""),[zone,focusZone]=useState(-1);
+  const [aisleView,setAisleView]=useState(false);
   const [lit,lights]=useState(true),[flat,simple]=useState(false),[unsupported,fallback]=useState(false);
   const [ready,loaded]=useState(false),[attempt,retry]=useState(0);
   const canvas=useRef<HTMLCanvasElement>(null),layer=useRef<HTMLDivElement>(null);
@@ -18,20 +19,20 @@ export default function SeatPicker({film,city,when,amount,count,seats,setSeats,q
   const current=seats.includes(preview)?preview:"";
   const full=seats.length===count;
   const band=zones[zone];
-  const initial=useEffectEvent(():RoomState=>({zone,seat:current,taken:taken||[],selection:seats,lit}));
+  const initial=useEffectEvent(():RoomState=>({aisleView,zone,seat:current,taken:taken||[],selection:seats,lit}));
   useEffect(()=>{
     let disposed=false;
-    function fail(){if(!disposed){fallback(true);simple(true);lights(true);view("")}}
+    function fail(){if(!disposed){setAisleView(false);fallback(true);simple(true);lights(true);view("")}}
     import("./auditorium").then(({createRoom})=>{
       if(disposed)return;
-      room.current=createRoom(canvas.current!,layer.current!,fail);
+      room.current=createRoom(canvas.current!,layer.current!,city,fail);
       room.current.set(initial());loaded(true);
     }).catch(fail);
     return ()=>{disposed=true;room.current?.dispose();room.current=null};
-  },[]);
+  },[city]);
   useEffect(()=>{
-    room.current?.set({zone,seat:current,taken:taken||[],selection:seats,lit});
-  },[zone,current,taken,seats,lit,flat]);
+    room.current?.set({aisleView,zone,seat:current,taken:taken||[],selection:seats,lit});
+  },[aisleView,zone,current,taken,seats,lit,flat]);
   const update=useEffectEvent((occupied:string[])=>{
     setTaken(occupied);setFailure("");
     if(seats.some(id=>occupied.includes(id))){
@@ -58,7 +59,7 @@ export default function SeatPicker({film,city,when,amount,count,seats,setSeats,q
     return ()=>{controller.abort();clearTimeout(timer)};
   },[query,session,attempt]);
   function changeZone(n:number){
-    focusZone(n);view("");lights(true);message("");
+    setAisleView(false);focusZone(n);view("");lights(true);message("");
   }
   function look(id:string){
     const seat=places.find(p=>p.id===id)!;
@@ -85,14 +86,14 @@ export default function SeatPicker({film,city,when,amount,count,seats,setSeats,q
     </div>
   }
   const available=(a:number,b:number)=>places.filter(p=>p.r>=a&&p.r<=b&&!taken?.includes(p.id)).length;
-  const heading=flat?"Plan numéroté":current?"Rang "+current[0]+" · Place "+current.slice(1):band?.title??"Salle 1";
+  const heading=flat?"Plan numéroté":aisleView?"Allée centrale":current?"Rang "+current[0]+" · Place "+current.slice(1):band?.title??"Salle 1";
   const canContinue=!!taken&&!failure&&full&&!seats.some(s=>taken.includes(s));
-  const goBack=()=>{if(flat&&!unsupported)simple(false);else if(current)changeZone(zone);else if(band&&!flat)changeZone(-1);else back()};
-  return <section className={"seat-picker"+(flat?" flat":"")+(current?" inside":"")}>
+  const goBack=()=>{if(flat&&!unsupported)simple(false);else if(aisleView)setAisleView(false);else if(current)changeZone(zone);else if(band&&!flat)changeZone(-1);else back()};
+  return <section className={"seat-picker"+(flat?" flat":"")+(current||aisleView?" inside":"")}>
     <div className="room-stage">
-      <canvas ref={canvas} tabIndex={flat?-1:0} aria-label={current?"Vue depuis "+current:"Plan de la salle en 3D"}/>
+      <canvas ref={canvas} tabIndex={flat?-1:0} aria-label={aisleView?"Vue de l’allée":current?"Vue depuis "+current:"Plan de la salle en 3D"}/>
       <div ref={layer} className="room-targets">
-        {!flat&&!current&&(band?places.filter(p=>p.r>=band.first&&p.r<=band.last).map(({id,r})=>
+        {!aisleView&&!flat&&!current&&(band?places.filter(p=>p.r>=band.first&&p.r<=band.last).map(({id,r})=>
           target(id,"Rang "+seatRows[r]+" · Place "+id.slice(1),seats.includes(id)?"Retirer":"Fauteuil libre",()=>pick(id),taken?.includes(id))
         ):zones.map((z,i)=>{
           const n=available(z.first,z.last);
@@ -118,21 +119,22 @@ export default function SeatPicker({film,city,when,amount,count,seats,setSeats,q
       {(failure||notice)&&<p className="room-alert" role="alert">{failure||notice} {failure&&<button onClick={()=>retry(attempt+1)}>Réessayer</button>}</p>}
       <div className="room-info">
         <h3 aria-live="polite">{heading}</h3>
-        <p>{!taken||(!ready&&!flat)?"Préparation de la salle…":current?"Fauteuil sélectionné · Tarif hors frais":flat?"Choisissez vos fauteuils":band?"Rangs "+seatRows[band.first]+" à "+seatRows[band.last]+" · Choisissez un fauteuil":"Plan simulé · "+places.length+" fauteuils · Choisissez une zone"}</p>
-        <button onClick={goBack}><ArrowLeft/>{flat&&!unsupported?"Salle 3D":current?"Retour aux rangées":band&&!flat?"Plan de la salle":"Modifier les billets"}</button>
+        <p>{!taken||(!ready&&!flat)?"Préparation de la salle…":aisleView?"Faites glisser pour regarder autour de vous":current?"Fauteuil sélectionné · Tarif hors frais":flat?"Choisissez vos fauteuils":band?"Rangs "+seatRows[band.first]+" à "+seatRows[band.last]+" · Choisissez un fauteuil":"Plan simulé · "+places.length+" fauteuils · Choisissez une zone"}</p>
+        <button onClick={goBack}><ArrowLeft/>{flat&&!unsupported?"Salle 3D":aisleView?"Retour au plan":current?"Retour aux rangées":band&&!flat?"Plan de la salle":"Modifier les billets"}</button>
       </div>
       <div className="room-middle">
         {seats.length>0&&<div className="room-chips">{seats.map(id=><div key={id}>
           <button aria-label={"Vue depuis "+id} onClick={()=>look(id)} disabled={unsupported}><Armchair/>{id}</button>
           <button aria-label={"Retirer "+id} onClick={()=>pick(id)}>×</button>
         </div>)}</div>}
-        {current?<button onClick={()=>room.current?.center()}><RotateCcw/>Recentrer</button>:
+        {!flat&&!band&&!aisleView&&ready&&<button className="aisle-button" onClick={()=>setAisleView(true)}><View/>Vue de l’allée</button>}
+        {current||aisleView?<button onClick={()=>room.current?.center()}><RotateCcw/>Recentrer</button>:
           band&&!flat?<span className="touch-tip">Faites glisser pour explorer la rangée</span>:null}
         {current&&!lit&&<small>Tears of Steel · Blender Foundation</small>}
       </div>
       <div className="room-next">
         {full?<button disabled={!canContinue} onClick={next}>Continuer · {amount}<ArrowRight/></button>:
-          current?<button onClick={()=>changeZone(zone)}>Choisir la place suivante<ArrowRight/></button>:
+          current?<button onClick={()=>changeZone(zone)}>Choisir la place suivante<ArrowRight/></button>:aisleView?null:
           <p><i/> Places libres en rouge{count>1?" · "+seats.length+"/"+count:""}</p>}
         {current&&<small>Faites glisser pour regarder autour de vous</small>}
       </div>
