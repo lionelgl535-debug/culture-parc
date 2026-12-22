@@ -2,37 +2,47 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {cinemaDay,availableDays,films,calculate,paymentBreakdown,start,programmeFor,programmes} from "../lib/programme.ts";
 
-test("Programme du 15 au 20 décembre à Brazzaville",()=>{
-  assert.equal(films.length,9);
-  const shows=films.flatMap(f=>f.shows);
-  assert.equal(shows.length,19);
-  assert.deepEqual([15,16,17,18,19,20].map(day=>shows.filter(s=>s.day===day).length),[3,3,3,2,4,4]);
-  assert.deepEqual(shows.filter(s=>s.version==="VOSTFR"),[{day:20,time:"20:00",version:"VOSTFR"}]);
-  assert.equal(new Date(start(shows[0])).toISOString(),"2026-12-18T16:00:00.000Z");
+test("Du 22 au 27 décembre, les deux villes partagent 18 séances",()=>{
+  const slots=city=>programmes[city].flatMap(f=>f.shows.map(s=>f.id+" "+s.day+" "+s.time+" "+s.version));
+  const bz=slots("bz"),pn=slots("pn");
+  assert.equal(bz.length,19);assert.equal(pn.length,20);
+  assert.deepEqual(bz.filter(x=>!pn.includes(x)),["orchestre 23 16:00 Spectacle"]);
+  assert.deepEqual(pn.filter(x=>!bz.includes(x)),["avengers 23 17:20 VF","chat 23 15:00 VF"]);
+  assert(bz.includes("avengers 23 20:20 VOSTFR"));
+  assert(bz.includes("avengers 26 15:10 VF 3D"));
+  assert.equal(new Date(start(films[0].shows[0])).toISOString(),"2026-12-22T19:30:00.000Z");
+});
+test("Les lunettes sont facultatives et ne comptent pas comme des places",()=>{
+  const sale=(show,qty)=>calculate({city:"bz",film:"avengers",show,qty});
+  assert.equal(sale(4,[1,0,0,0,1]),null);
+  assert.equal(sale(5,[1,0,0,0,2]),null);
+  assert.equal(sale(5,[1,0,0,0,1]).booking.count,1);
+  assert.equal(sale(5,[1,0,0,0,1]).total,4190);
+  assert.equal(sale(5,[10,0,0,0,10]).booking.count,10);
 });
 test("Tarifs et sélection de catégories",()=>{
   const cost=(film,qty)=>calculate({city:"bz",film,qty,show:0})?.total;
-  assert.equal(cost("avengers",[0,0,0,2,0]),10400);
-  assert.equal(cost("dune",[1,0,0,0,0]),undefined);
-  assert.equal(cost("chat",[1,2,3,0,0]),9365);
+  assert.equal(cost("avengers",[2,0,0,0,0]),5225);
+  assert.equal(cost("dune",[0,0,0,1,0]),undefined);
+  assert.equal(cost("angry",[1,2,3,0,0]),9365);
   assert.equal(cost("violent",[0,1,0,0,0]),undefined);
   assert.equal(cost("wildwood",[1,0,0,0,0]),2638);
 });
 test("Refus des montants falsifiés, horaires et quantités incorrects",()=>{
-  const order={city:"bz",film:"congo",show:0,qty:[2,0,0,0,0],total:1};
+  const order={city:"bz",film:"billie",show:0,qty:[2,0,0,0,0],total:1};
   assert.equal(calculate(order).total,5225);
   for(const change of [{film:"film"},{show:2},{qty:[-1,1,1,0,0]},{qty:[0,0,0,0,0]},{qty:[1.5,0,0,0,0]},{qty:[10,1,0,0,0]}]){
     assert.equal(calculate({...order,...change}),null);
   }
 });
 test("La ville reste liée au billet et le serveur rejette les villes inconnues",()=>{
-  const order={film:"dune",show:3,qty:[0,0,0,2,0]};
+  const order={film:"avengers",show:1,qty:[4,0,0,0,0]};
   for(const city of ["bz","pn"]){
-    const result=calculate({...order,city});
+    const result=calculate({...order,city,show:city==="bz"?1:2});
     assert.equal(result.booking.city,city);
     assert.equal(result.booking.show.version,"VOSTFR");
     assert.equal(result.total,10400);
-    assert.equal(programmes[city].flatMap(f=>f.shows).length,19);
+    assert.equal(programmes[city].flatMap(f=>f.shows).length,city==="bz"?19:20);
   }
   for(const city of ["",undefined,"paris","constructor",null])assert.equal(calculate({...order,city}),null);
 });
@@ -40,14 +50,14 @@ test("Une modification locale du calendrier ne change pas les autres salles",()=
   const local={pn:{avengers:"19/10:00",chat:""}};
   assert.equal(programmeFor("pn",local).find(f=>f.id==="avengers").shows.length,1);
   assert(!programmeFor("pn",local).some(f=>f.id==="chat"));
-  assert.deepEqual(programmeFor("bz",local),films);
+  assert.deepEqual(programmeFor("bz",local),programmes.bz);
 });
 
 test("Frais par commande, arrondi au franc, seuil et exemple du reçu",()=>{
   for(const [subtotal,fixed,fees] of [[1000,50,85],[2500,50,138],[9999,50,400],[10000,50,400],[10001,100,450],[25000,100,975]]){
     assert.deepEqual(paymentBreakdown(subtotal),{subtotal,fixed,fees});
   }
-  const order=calculate({city:"pn",film:"avengers",show:2,qty:[0,0,0,5,0]});
+  const order=calculate({city:"pn",film:"avengers",show:2,qty:[10,0,0,0,0]});
   assert.equal(order.total,25975);
   assert.deepEqual(order.booking.charges,{subtotal:25000,fixed:100,fees:975});
 });

@@ -117,7 +117,7 @@ function Editor({edit,cal,save,close}:{edit:Edit,cal:Calendar,save:(c:Calendar)=
   const [banner,setBanner]=useState(film?.banner??defaultBanner);
   const [name,setName]=useState(film?.title??"");
   const [genre,setGenre]=useState(film?.genre??"");
-  const duration=film?.duration.split("h").map(Number);
+  const duration=film?.duration?film.duration.split("h").map(Number):undefined;
   const [length,setLength]=useState(duration?String(duration[0]*60+duration[1]):"");
   const custom=!!(preview||film?.poster||film?.banner||!originals.some(f=>f.id===film?.id&&f.title===name.trim()));
   const slots=Math.max(1,...calendarDays(cal).map(d=>film?.shows.filter(s=>showDate(s)===d).length??0));
@@ -157,7 +157,7 @@ function Editor({edit,cal,save,close}:{edit:Edit,cal:Calendar,save:(c:Calendar)=
       const image=bannerArt.preview?await uploadArtwork(bannerArt.preview):banner.image;
       const next:Film={id:film?.id??crypto.randomUUID(),title:value("title"),genre:value("genre"),tag:value("tag"),poster,
         banner:custom?{...banner,image}:undefined,
-        duration:Math.floor(minutes/60)+"h"+String(minutes%60).padStart(2,"0"),summary:value("summary"),shows:film?.shows??[]};
+        duration:!minutes?"":Math.floor(minutes/60)+"h"+String(minutes%60).padStart(2,"0"),summary:value("summary"),shows:film?.shows??[]};
       save({...cal,films:film?cal.films.map(f=>f===film?next:f):[next,...cal.films]});
     }catch(ex){setError(ex instanceof Error?ex.message:"Modification impossible.");setBusy(false)}
   }
@@ -192,7 +192,7 @@ function Editor({edit,cal,save,close}:{edit:Edit,cal:Calendar,save:(c:Calendar)=
         <label>Titre du film<input name="title" required maxLength={120} value={name} onChange={e=>setName(e.target.value)}/></label>
         <label>Genre<input name="genre" required maxLength={80} placeholder="Comédie, aventure…" value={genre} onChange={e=>setGenre(e.target.value)}/></label>
         <div className="pair">
-          <label>Durée (minutes)<input name="minutes" type="number" min="1" max="599" required value={length} onChange={e=>setLength(e.target.value)}/></label>
+          <label>Durée (minutes)<input name="minutes" type="number" min="1" max="599" required={film?.id!=="orchestre"} value={length} onChange={e=>setLength(e.target.value)}/></label>
           <label>Catégorie<div className="admin-select"><select name="tag" defaultValue={film?.tag}><option value="">Standard</option><option>Nouveauté</option><option>Première</option></select><ChevronDown/></div></label>
         </div>
         <label>Synopsis<textarea rows={3} name="summary" maxLength={2500} defaultValue={film?.summary??details[film?.id??""]?.summary}/></label>
@@ -218,7 +218,7 @@ function Editor({edit,cal,save,close}:{edit:Edit,cal:Calendar,save:(c:Calendar)=
               </div>
             </div>
           </div>
-          <label>Version<div className="admin-select"><select name="version" defaultValue={show?.version}><option>VF</option><option>VOSTFR</option></select><ChevronDown/></div></label>
+          <label>Version<div className="admin-select"><select name="version" defaultValue={show?.version}><option>VF</option><option>VOSTFR</option><option>VF 3D</option><option>Spectacle</option></select><ChevronDown/></div></label>
         </div>
       </>}
       {error&&<p className="notice" role="alert">{error}</p>}

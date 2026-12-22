@@ -44,7 +44,7 @@ export async function salesReport(raw:unknown){
   ]);
   return {simulation,delayed,stats,page,pageSize,rows:rows.map(({booking,...row})=>{
     // Explicit projection excludes the browser key, owner hash and encrypted buyer data.
-    const {title,city,poster,posterUrl,show,count,qty,unitPrices,operator,charges,discount}=JSON.parse(booking) as Ticket["booking"];
-    return {...row,booking:{title,city:city??"bz",poster,posterUrl,show,count,qty,unitPrices:unitPrices??price,operator,charges,discount}};
+    const {title,city,poster,posterUrl,show,count,qty,unitPrices,operator,charges,discount,seats}=JSON.parse(booking) as Ticket["booking"];
+    return {...row,booking:{title,city:city??"bz",poster,posterUrl,show,count,qty,unitPrices:unitPrices??price,operator,charges,discount,seats}};
   })};
 }

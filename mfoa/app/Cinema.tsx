@@ -1,8 +1,9 @@
 "use client";
 import {useEffect, useRef, useState, type ReactNode} from "react";
 import {CalendarDays, MapPin, Ticket, LayoutGrid, List, X, Clock3, Search, Minus, Plus, Phone, Download, Menu, CalendarRange, Check, RotateCw, ChevronLeft, Clapperboard, FileImage, UserRound, LogOut} from "lucide-react";
-import {venues,validCity,type City,type Calendars,availableDays,cinemaDay,shiftDate,weekday,showDate,dayNumber,longDate,rangeText,posterFor,rates,price,notes,format,calculate,categories,start,sessionId,type Film,type Mode,type Ticket as Receipt,type Show} from "@/lib/programme";
+import {venues,validCity,type City,type Calendars,availableDays,cinemaDay,shiftDate,weekday,showDate,dayNumber,longDate,rangeText,posterFor,rates,price,notes,format,calculate,categories,seatCount,start,sessionId,type Film,type Mode,type Ticket as Receipt,type Show} from "@/lib/programme";
 
+import SeatPicker from "./SeatPicker";
 import Week, {FilmDetails,CityChoice} from "./Week";
 import {ProfileForm,Loyalty} from "./CustomerProfile";
 import {type Membership,type Profile,fullName,hasReward} from "@/lib/profile";
@@ -17,7 +18,7 @@ const showTime=(s:Show)=>s.time.replace(":","h");
 const dateTime=(s:Show)=>longDate(showDate(s))+" à "+showTime(s);
 const places=(n:number)=>n+" billet"+(n>1?"s":"");
 const statusText={demo:"Billet de démonstration",paid:"Paiement confirmé",test:"Billet de test",failed:"Paiement échoué",pending:"En attente de paiement"};
-type Panel="espace"|"profil"|"unsubscribe"|"compte"|"fiche"|"tarifs"|"infos"|"choix"|"paiement"|"billets"|"recu"|"affiche";
+type Panel="espace"|"profil"|"unsubscribe"|"compte"|"fiche"|"tarifs"|"infos"|"choix"|"places"|"coordonnees"|"paiement"|"billets"|"recu"|"affiche";
 function Modal({children,close,big=false}:{children:ReactNode,close:()=>void,big?:boolean}){
   const ref=useRef<HTMLDialogElement>(null);
   useEffect(()=>{
@@ -40,9 +41,11 @@ function deviceKey(customer:Customer|null){
   if(!key){key=Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,"0")).join("");localStorage.setItem("mfoa-key",key)}
   return key;
 }
+class SeatConflict extends Error {}
 async function request(key:string,query="",body?:unknown){
   const res=await fetch("/api/billets"+query,{cache:"no-store",method:body?"POST":"GET",headers:{"Content-Type":"application/json","X-Cinema-Key":key},body:body?JSON.stringify(body):undefined});
-  const data=await res.json().catch(()=>null) as {existingProfile?:boolean,mode:Mode,member:Membership,ticket:Receipt,tickets:Receipt[],more:boolean,url?:string,error?:string}|null;
+  const data=await res.json().catch(()=>null) as {existingProfile?:boolean,mode:Mode,member:Membership,ticket:Receipt,tickets:Receipt[],more:boolean,url?:string,code?:string,error?:string}|null;
+  if(data?.code==="SEAT_TAKEN")throw new SeatConflict(data.error);
   if(!res.ok||!data) throw new Error(data?.error||"La billetterie est temporairement indisponible.");
   return data;
 }
@@ -161,7 +164,8 @@ export default function Cinema({programmeActive=false,calendars,initialDay}:{pro
   const [automaticReceipt,setAutomaticReceipt]=useState(false);
   const reward=member&&film.shows[index]&&hasReward(member,sessionId(city,film.id,film.shows[index]));
   const quote=calculate({city,film:film.id,show:index,qty},films,!!reward);
-  const total=qty.reduce((n,x)=>n+x,0);
+  const [seats,setSeats]=useState<string[]>([]);
+  const total=seatCount(qty);
   const selected=film.shows[index];
   const expired=(s:Show)=>mode==="live"&&start(s)<=Date.now();
   const day=days.includes(chosenDate)?chosenDate:"";
@@ -172,7 +176,7 @@ export default function Cinema({programmeActive=false,calendars,initialDay}:{pro
   const failure=(e:unknown)=>setErr(e instanceof Error?e.message:"Connexion impossible. Veuillez réessayer.");
   function choose(f:Film,s?:Show){
     setPhone(profile?.country==="CG"?mobileNumber(profile.phone).formatted:"");setBuyerName(profile?fullName(profile):"");
-    setFilm(f);
+    setSeats([]);setFilm(f);
     const options=filtered(f);
     setIndex(f.shows.indexOf(s||options.find(x=>!expired(x))||options[0]||f.shows[0]));
     setQty(price.map((_,i)=>i===categories(f)[0]?1:0));
@@ -182,7 +186,7 @@ export default function Cinema({programmeActive=false,calendars,initialDay}:{pro
     setResume(fromCheckout);open("compte");
   }
   function logout(){
-    generation.current++;setRegistration(undefined);setWelcome("");
+    generation.current++;setSeats([]);setRegistration(undefined);setWelcome("");
     setMember(null);setResume(false);saveCustomer(null);setCustomer(null);setTickets([]);setReceipt(null);setMore(false);
     setBusy(false);setPanel(null);setPhone("");setBuyerName("");setErr("");setMenu(false);
     purchaseId.current="";
@@ -260,7 +264,7 @@ export default function Cinema({programmeActive=false,calendars,initialDay}:{pro
     try{
       const key=deviceKey(customer),attempt=generation.current;
       const buyerData=await sealBuyer({name:buyerName.trim().replace(/\s+/g," "),phone:wallet.formatted},key,purchaseId.current);
-      const result=await request(key,"",{city,revision:calendar.revision,buyerData,film:film.id,show:index,qty,mode,id:purchaseId.current,returnOrigin:location.origin,expectedTotal:quote.total,...(mode==="demo"?{network:wallet.network}:{phoneNumber:wallet.msisdn})});
+      const result=await request(key,"",{city,revision:calendar.revision,seats,session:sessionId(city,film.id,selected),buyerData,film:film.id,show:index,qty,mode,id:purchaseId.current,returnOrigin:location.origin,expectedTotal:quote.total,...(mode==="demo"?{network:wallet.network}:{phoneNumber:wallet.msisdn})});
       if(attempt!==generation.current)return;
       if(result.url){
         try{sessionStorage.setItem(pendingReceipt,purchaseId.current)}catch{}
@@ -268,9 +272,17 @@ export default function Cinema({programmeActive=false,calendars,initialDay}:{pro
       }
       if(customer)void loadMember(customer,"refresh");
       setPhone("");setBuyerName("");setAutomaticReceipt(true);setReceipt(result.ticket);setPanel("recu");
-    }catch(e){failure(e)}finally{setBusy(false)}
+    }catch(e){
+      if(e instanceof SeatConflict)setPanel("places");
+      failure(e);
+    }finally{setBusy(false)}
   }
-  const change=(i:number,n:number)=>setQty(qty.map((q,j)=>j===i?q+n:q));
+  const change=(i:number,n:number)=>{
+    const next=qty.map((q,j)=>j===i?q+n:q);
+    next[4]=Math.min(next[4],seatCount(next));
+    setSeats(old=>old.slice(0,seatCount(next)));
+    setQty(next);
+  };
   const accountButton=<button className={"account-link"+(customer?" connected":"")} aria-label={customer?"Mon compte":"Se connecter"} onClick={()=>{
     setWelcome("");
     if(customer)void loadTickets(undefined,customer,false,true);else signIn();
@@ -315,7 +327,7 @@ export default function Cinema({programmeActive=false,calendars,initialDay}:{pro
             </button>
             <div className="detail">
               <h2><button onClick={()=>choose(f)}>{f.title}</button></h2>
-              <p className="meta"><Clock3/>{f.duration}<b>·</b>{f.genre}</p>
+              <p className="meta">{f.duration&&<><Clock3/>{f.duration}<b>·</b></>}{f.genre}</p>
               {!ended&&(day||list)?<div className="times">{filtered(f).map(s=><button key={s.day+s.time} disabled={expired(s)} onClick={()=>choose(f,s)}>{!day&&weekday(showDate(s)).slice(0,3)+". "+s.day+" · "}{showTime(s)} <small>{s.version}</small></button>)}</div>:
               <button className="book" onClick={()=>choose(f)}>{ended?<><Clapperboard/>Voir la fiche</>:<><Ticket/>Voir les séances</>}</button>}
             </div>
@@ -332,9 +344,9 @@ export default function Cinema({programmeActive=false,calendars,initialDay}:{pro
         <a className="info" href={phoneLink}><Phone/><div><strong>{venue.phone}</strong><p>Appeler le cinéma de {venue.city}</p></div></a>
         <div className="info"><CalendarRange/><div><strong>{rangeText(calendar)}</strong><p>Horaires de {venue.city} (UTC+1). VF indique une version française et VOSTFR une version originale sous-titrée en français.</p></div></div>
         <button className="outline full" onClick={()=>open("tarifs")}><Ticket/>Tarifs</button>
-        {calendar.revision===0&&<button className="back" onClick={()=>open("affiche")}><FileImage/>Voir le programme original</button>}</>}
-      {panel==="affiche"&&<><h2 id="dialog-title">Programme de la semaine</h2><a href="/programme.jpeg" target="_blank" rel="noreferrer"><img className="original" src="/programme.jpeg" alt="Programme complet du 15 au 20 décembre. Ouvrir en pleine taille."/></a></>}
-      {panel==="fiche"&&<FilmDetails city={city} film={film} index={index} select={setIndex} expired={expired} book={()=>{if(customer&&!profile){setResume(true);open("profil")}else open("choix")}}/>}
+        {calendar.from==="2026-12-22"&&calendar.to==="2026-12-27"&&<button className="back" onClick={()=>open("affiche")}><FileImage/>Voir le programme original</button>}</>}
+      {panel==="affiche"&&<><h2 id="dialog-title">Programme de la semaine</h2><a href={"/posters/programme-"+city+".jpg"} target="_blank" rel="noreferrer"><img className="original" src={"/posters/programme-"+city+".jpg"} alt="Programme complet du 22 au 27 décembre. Ouvrir en pleine taille."/></a></>}
+      {panel==="fiche"&&<FilmDetails city={city} film={film} index={index} select={i=>{if(index!==i){setSeats([]);setQty(q=>q.map((n,j)=>j===4?0:n))}setIndex(i)}} expired={expired} book={()=>{if(customer&&!profile){setResume(true);open("profil")}else open("choix")}}/>}
       {panel==="profil"&&customer&&<ProfileForm email={customer.email} initial={profile??registration} busy={busy} save={v=>loadMember(customer,resume?"checkout":"history",v,!!registration)}/>}
       {panel==="unsubscribe"&&<><h2 id="dialog-title">Préférences e-mail</h2>
         {unsubscribe?<><p className="muted">Ne plus recevoir les programmes et les relances de Culture Parc ? Vous continuerez à recevoir vos codes de connexion.</p>
@@ -353,9 +365,23 @@ export default function Cinema({programmeActive=false,calendars,initialDay}:{pro
       }}/>}
       {panel==="choix"&&<><h2 id="dialog-title">Mes places</h2>{welcome&&<p role="status" className="account-intro">{welcome}</p>}<Summary film={film} show={selected} city={city}/><button className="film-link" onClick={()=>open("fiche")}>Modifier la séance</button>
         {customer?<p className="signed-as"><UserRound/>{customer.email}</p>:<button className="sign-prompt" onClick={()=>signIn(true)}><UserRound/><span><strong>Se connecter</strong> pour garder ce billet dans mon historique</span></button>}
-        {categories(film).map(i=><div key={i} className="row"><span>{rates[i]}<small>{format(price[i])}{i===1?" · 3 à 11 ans":i===2?" · Sur justificatif":""}</small></span>
-          <div className="stepper"><button aria-label={"Retirer "+rates[i]} disabled={!qty[i]} onClick={()=>change(i,-1)}><Minus/></button>{qty[i]}<button aria-label={"Ajouter "+rates[i]} disabled={total>=10} onClick={()=>change(i,1)}><Plus/></button></div>
+        {categories(film,selected).map(i=><div key={i} className="row"><span>{rates[i]}<small>{format(price[i])}{i===1?" · 3 à 11 ans":i===2?" · Sur justificatif":i===4?" · Facultatives, par paire":""}</small></span>
+          <div className="stepper"><button aria-label={"Retirer "+rates[i]} disabled={!qty[i]} onClick={()=>change(i,-1)}><Minus/></button>{qty[i]}<button aria-label={"Ajouter "+rates[i]} disabled={i===4?qty[4]>=total:total>=10} onClick={()=>change(i,1)}><Plus/></button></div>
         </div>)}
+        <div className="sum"><span>Hors frais · {places(total)}</span><strong>{format(quote?.booking.charges.subtotal||0)}</strong></div>
+        <button className="primary full" disabled={!quote||expired(selected)} onClick={()=>open("places")}>{total>1?"Choisir mes places":"Choisir ma place"}</button>
+      </>}
+      {panel==="places"&&quote&&<>
+        <h2 id="dialog-title">{total>1?"Choisir mes places":"Choisir ma place"}</h2>
+        <p className="seat-caption">{film.title} · {venue.city}<br/>{dateTime(selected)} · {selected.version}</p>
+        <SeatPicker count={total} seats={seats} setSeats={setSeats} conflict={err}
+          query={new URLSearchParams({city,film:film.id,show:String(index),revision:String(calendar.revision)}).toString()}
+          session={sessionId(city,film.id,selected)} back={()=>open("choix")} next={()=>open("coordonnees")}/>
+      </>}
+      {panel==="coordonnees"&&quote&&<>
+        <h2 id="dialog-title">Mes coordonnées</h2>
+        <Summary film={film} show={selected} city={city}/>
+        <button className="film-link" onClick={()=>open("places")}>Modifier les places · {seats.join(", ")}</button>
         <form onSubmit={e=>{
           e.preventDefault();
           if(!quote||expired(selected)||!wallet.msisdn)return;
@@ -375,6 +401,7 @@ export default function Cinema({programmeActive=false,calendars,initialDay}:{pro
       {panel==="paiement"&&quote&&<><h2 id="dialog-title">Récapitulatif</h2><Summary film={film} show={selected} city={city}/>
         <div className="recap">
           {buyerName.trim()&&<div className="line buyer-line"><span>Acheteur</span><strong>{buyerName.trim()}</strong></div>}
+          <div className="line"><span>Fauteuils</span><strong>{seats.join(", ")}</strong></div>
           <PaymentWallet value={phone}/>
           {qty.map((n,i)=>n>0&&<div key={i} className="line"><span>{n} × {rates[i]}</span><strong>{format(price[i]*n)}</strong></div>)}
           {quote.booking.discount>0&&<div className="line discount"><span>Fidélité · 6ᵉ séance</span><strong>−{format(quote.booking.discount)}</strong></div>}
@@ -384,7 +411,7 @@ export default function Cinema({programmeActive=false,calendars,initialDay}:{pro
         </div>
         <p className="muted">{mode==="demo"?"Simulation sans débit ni accès à la salle. ":mode==="sandbox"?"Paiement de test sans accès à la salle. ":""}Toute personne qui scanne le QR code du reçu pourra lire votre {buyerName.trim()?"nom et votre ":""}numéro.</p>
         <button className="primary full" disabled={busy} onClick={checkout}>{busy?"Traitement…":mode==="demo"?"Simuler le paiement":"Payer "+format(quote.total)}</button>
-        <button className="back" disabled={busy} onClick={()=>open("choix")}><ChevronLeft/>Modifier ma sélection</button></>}
+        <button className="back" disabled={busy} onClick={()=>open("coordonnees")}><ChevronLeft/>Modifier ma sélection</button></>}
       {(panel==="billets"||panel==="espace")&&<>
         <h2 id="dialog-title">{panel==="espace"?"Mon compte":"Mes billets"}</h2>
         {panel==="espace"&&customer&&<>
@@ -396,7 +423,7 @@ export default function Cinema({programmeActive=false,calendars,initialDay}:{pro
         {!customer&&<button className="sign-prompt" disabled={busy} onClick={()=>signIn()}><UserRound/><span><strong>Se connecter ou créer un compte</strong><br/>Retrouvez vos prochains achats sur tous vos appareils.</span></button>}
         {panel==="espace"?<h3 className="history-title">Historique de mes achats</h3>:!customer&&<h3 className="history-title">Billets invités sur cet appareil</h3>}
         {tickets.map(t=><button disabled={busy} className="row history" key={t.id} onClick={()=>loadTickets(t.id)}>
-          <span>{t.booking.title}<small>{venues[t.booking.city??"bz"].city} · {dateTime(t.booking.show)}</small>
+          <span>{t.booking.title}<small>{venues[t.booking.city??"bz"].city} · {dateTime(t.booking.show)}</small>{t.booking.seats?.length&&<small>Fauteuils · {t.booking.seats.join(", ")}</small>}
             <small>{statusText[t.status]} · {places(t.booking.count)}</small>
             <small>{t.status==="paid"?"Achat":"Création"} le {purchaseTime(t.created)}</small></span><strong>{format(t.total)}</strong>
         </button>)}
@@ -412,11 +439,12 @@ export default function Cinema({programmeActive=false,calendars,initialDay}:{pro
         </>:<div className="receipt-success">
           <div className="receipt-check"><Check aria-hidden="true"/></div>
           <h2 id="dialog-title">{receipt.status==="paid"?"Paiement réussi":"Paiement simulé avec succès"}</h2>
+          {receipt.booking.seats?.length&&<p>Fauteuils · <strong>{receipt.booking.seats.join(", ")}</strong></p>}
           <ReceiptDownload key={receipt.id} ticket={receipt} customer={customer} automatic={automaticReceipt}/>
         </div>}
         <button className="back" disabled={busy} onClick={()=>loadTickets()}>Tous mes billets</button>
       </>}
-      {err&&<p role="alert" className="notice">{err}</p>}
+      {err&&panel!=="places"&&<p role="alert" className="notice">{err}</p>}
     </Modal>}
   </>
 }

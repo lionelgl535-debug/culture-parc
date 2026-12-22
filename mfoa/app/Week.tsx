@@ -30,10 +30,14 @@ function FilmBand({film,onClick}:{film:Film,onClick:()=>void}){
   </button>;
   const [genres,age]=film.genre.split(" • ");
   return <button className="film-band" data-film={film.id} aria-label={"Fiche du film "+film.title} title={film.title+" · Voir les détails"} onClick={onClick}>
-    <img className="band-art" alt={film.title} src={"/bandeaux/"+film.id+".webp"}/>
+    {["angry","jumanji","billie","orchestre"].includes(film.id)?
+      <svg className="band-art flyer-art" viewBox={"0 0 274 99"} preserveAspectRatio="none" aria-hidden="true">
+        <image href={"/posters/programme-"+(film.id==="orchestre"?"bz":"pn")+".jpg"} x={film.id==="orchestre"?-121:-124}
+          y={-({angry:815,jumanji:921,billie:1345,orchestre:1399}[film.id]??0)} width="1440" height="1800"/>
+      </svg>:<img className="band-art" alt={film.title} src={"/bandeaux/"+film.id+".webp"}/>}
     <span className="band-info">
-      <strong>{age&&<span className="age-limit">{age}</span>}{film.duration}</strong>
-      <span className="band-genres">{genres.replaceAll("-","‑")}</span>
+      <strong>{age&&<span className="age-limit">{age}</span>}{film.duration||film.genre}</strong>
+      {film.duration&&<span className="band-genres">{genres.replaceAll("-","‑")}</span>}
     </span>
   </button>
 }
@@ -81,7 +85,7 @@ export default function Week({today,showFilm,expired,city,changeCity,calendar}:P
               {shows.map(show=><button key={show.time} className="week-time" onClick={()=>showFilm(film,show)} disabled={expired(show)}
                 aria-label={film.title+", "+longDate(showDate(show))+" à "+show.time.replace(":","h")+", "+show.version+(film.tag?", "+film.tag:"")}>
                 <strong>{show.time.slice(0,2)}<i className="hour-divider">h</i>{show.time.slice(3)}</strong>
-                <span className={show.version==="VF"?"vf":"vost"}>{show.version==="VF"?<><span className="vf-long">Version française</span><span className="vf-short">VF</span></>:show.version}</span>
+                <span className={show.version==="VF 3D"?"vost three-d":show.version==="VOSTFR"?"vost":"vf"}>{show.version==="VF"?<><span className="vf-long">Version française</span><span className="vf-short">VF</span></>:show.version==="Spectacle"?"":show.version}</span>
                 {film.tag&&<span className={film.tag==="Première"?"premiere":"nouveau"}><i className="tag-full">{film.tag}</i><i className="tag-short">{film.tag==="Première"?"Prem.":"Nouv."}</i></span>}
               </button>)}
             </td>)}
@@ -105,13 +109,13 @@ export function FilmDetails({film,index,select,expired,book,city}:{city:City,fil
         {film.tag&&<span className="feature-tag">{film.tag}</span>}
         <h2 id="dialog-title">{film.title}</h2>
         <p>{film.genre}</p>
-        <div className="film-length"><Clock3/>{film.duration} · {[...new Set(film.shows.map(s=>s.version))].join(" / ")}</div>
+        <div className="film-length">{film.duration&&<><Clock3/>{film.duration} · </>}{[...new Set(film.shows.map(s=>s.version))].join(" / ")}</div>
       </div>
     </div>
     {(film.summary??details[film.id]?.summary)&&<><h3>Synopsis</h3><p className="synopsis">{film.summary??details[film.id]?.summary}</p></>}
     <h3 className="session-heading">Choisir une séance <span><MapPin/>{venues[city].city}</span></h3>
     <div className="times options">{film.shows.map((s,i)=><button key={i} aria-pressed={index===i} disabled={expired(s)} onClick={()=>select(i)}>{weekday(showDate(s)).slice(0,3)}. {s.day} · {s.time.replace(":","h")} <small>{s.version}</small></button>)}</div>
-    <p className="feature-price">{show.version==="VF"?"Version française":"Version originale sous-titrée en français"} · {film.tag==="Première"?"Première "+format(price[3]):"Standard "+format(price[0])}</p>
+    <p className="feature-price">{show.version==="VF"?"Version française":show.version==="VF 3D"?"Version française en 3D":show.version==="Spectacle"?"Spectacle":"Version originale sous-titrée en français"} · {film.tag==="Première"?"Première "+format(price[3]):"Standard "+format(price[0])}</p>
     <button className="primary full" disabled={expired(show)} onClick={book}><Ticket/>{expired(show)?"Séance terminée":"Acheter mon ticket"}</button>
   </>
 }

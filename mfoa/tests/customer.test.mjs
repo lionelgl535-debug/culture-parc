@@ -30,6 +30,10 @@ const hooks=registerHooks({resolve(id,context,next){
   return next(id,context);
 }});
 const {POST}=await import("../app/api/compte/route.ts");
+const {sessionId,initialCalendar}=await import("../lib/programme.ts");
+const {calendarFor,publish}=await import("../db/programming.ts");
+const {parseCalendar}=await import("../lib/schedule-validation.ts");
+const sessionFor=(city,show)=>sessionId(city,"avengers",initialCalendar(city).films[0].shows[show]);
 const ticketApi=await import("../app/api/billets/route.ts");
 const {salesReport}=await import("../db/sales.ts");
 const {campaignBatch}=await import("../db/campaigns.ts");
@@ -155,17 +159,18 @@ test("Profil individuel, achat groupé, sixième séance, envois et désinscript
   assert.deepEqual((await tickets("?profile=1")).member.profile,profile);
   assert.equal((await tickets("?profile=1",null,randomSecret())).member.profile,null);
   assert.ok(!sqlite.prepare("SELECT encrypted FROM customer_profiles").get().encrypted.includes("Kiala"));
-  const purchase=(show,expectedTotal)=>tickets("",{city:"bz",show,film:"avengers",mode:"demo",qty:[0,0,0,2,0],
+  let seat=0;
+  const purchase=(show,expectedTotal)=>tickets("",{city:"bz",show,film:"avengers",mode:"demo",qty:[2,0,0,0,0],session:sessionFor("bz",show),seats:["A"+(++seat),"B"+seat],
     network:"mtn",expectedTotal,id:crypto.randomUUID()});
-  for(const show of [0,0,1,2,3,4])assert.equal((await purchase(show,10400)).status,200);
+  for(const show of [0,0,1,2,3,4])assert.equal((await purchase(show,5225)).status,200);
   const before=(await tickets("?profile=1")).member;
   assert.equal(before.purchases,6);assert.equal(before.visits.length,5);
-  assert.equal((await purchase(5,10400)).status,409);
-  const pair=await Promise.all([purchase(5,7813),purchase(5,7813)]);
+  assert.equal((await purchase(5,5225)).status,409);
+  const pair=await Promise.all([purchase(5,3931),purchase(5,3931)]);
   const {ticket}=pair.find(x=>x.status===200);
   assert.equal(pair.filter(p=>p.status===200).length,1);
-  assert.equal(ticket.booking.discount,2500);
-  assert.equal(ticket.booking.charges.fees,313);
+  assert.equal(ticket.booking.discount,1250);
+  assert.equal(ticket.booking.charges.fees,181);
   assert.equal((await readBuyer(ticket.booking.buyerData,key,ticket.id)).name,"Marie Kiala");
   assert.equal((await tickets("?profile=1")).member.rewards,1);
   const report=await salesReport({search:ticket.id});
@@ -174,10 +179,10 @@ test("Profil individuel, achat groupé, sixième séance, envois et désinscript
   assert.equal(report.stats.tickets,ticket.booking.count);
   assert.equal(report.stats.total,ticket.total);
   assert.equal(report.stats.fees,ticket.booking.charges.fees);
-  assert.equal(report.rows[0].booking.discount,2500);
+  assert.equal(report.rows[0].booking.discount,1250);
   assert.doesNotMatch(JSON.stringify(report),/buyerData|owner|Kiala|@gmail/);
   assert.equal((await salesReport({simulation:false})).stats.count,0);
-  const time=Date.parse("2026-12-15T08:00:00Z");
+  const time=Date.parse("2026-12-22T08:00:00Z");
   sqlite.prepare("UPDATE customer_profiles SET subscribed_at=?").run(time-13*86400000);
   assert.equal((await campaignBatch(time)).sent,1);
   assert.match(sent.at(-1).body,/Avengers/);
@@ -194,7 +199,7 @@ test("Profil individuel, achat groupé, sixième séance, envois et désinscript
 
 test("Les deux tableaux de bord retrouvent un achat invité une seule fois et filtrent par ville",async()=>{
   const before=await salesReport({city:"pn"});
-  const body={id:crypto.randomUUID(),mode:"demo",city:"pn",film:"avengers",show:0,qty:[0,0,0,1,0],network:"mtn"};
+  const body={id:crypto.randomUUID(),mode:"demo",city:"pn",film:"avengers",show:0,qty:[1,0,0,0,0],session:sessionFor("pn",0),seats:["G6"],network:"mtn"};
   const key=randomSecret();
   const purchase=()=>ticketApi.POST(new Request("https://cinema.test/api/billets",{method:"POST",
     headers:{"X-Cinema-Key":key,"Content-Type":"application/json"},body:JSON.stringify(body)}));
@@ -230,4 +235,42 @@ test("Une vente est confirmée même sans retour client, jamais pour un paiement
   const state=id=>sqlite.prepare("SELECT status FROM orders WHERE id=?").get(id).status;
   assert.deepEqual(ids.map(state),["paid","pending","failed"]);
   delete env.PAWAPAY_MODE;delete env.PAWAPAY_TOKEN;
+});
+
+test("Sélection par ville et séance, achat concurrent et libération en cas d’échec",async()=>{
+  for(const city of ["bz","pn"])assert.deepEqual(parseCalendar(initialCalendar(city)),initialCalendar(city));
+  const order=(seats,city="bz",show=6)=>ticketApi.POST(new Request("https://cinema.test/api/billets",{method:"POST",
+    headers:{"X-Cinema-Key":randomSecret(),"Content-Type":"application/json"},
+    body:JSON.stringify({city,film:"avengers",show,session:sessionFor(city,show),seats,qty:[2,0,0,0,0],id:crypto.randomUUID(),mode:"demo"})}));
+  for(const seats of [[],["G6"],["G6","G6"],["K1","J14"],["G0","G9"],["G1","G15"]])assert.equal((await order(seats)).status,400);
+  const pair=await Promise.all([order(["G6","G7"]),order(["G7","G8"])]);
+  assert.deepEqual(pair.map(p=>p.status).sort(),[200,409]);
+  assert.equal((await pair.find(p=>p.status===409).json()).code,"SEAT_TAKEN");
+  const {ticket}=await pair.find(p=>p.status===200).json();
+  const get=async()=>await (await ticketApi.GET(new Request("https://cinema.test/api/billets?seats=1&city=bz&film=avengers&revision=0&show=6"))).json();
+  assert.deepEqual(await get(),{session:sessionFor("bz",6),taken:ticket.booking.seats});
+  assert.deepEqual((await salesReport({search:ticket.id})).rows[0].booking.seats,ticket.booking.seats);
+  assert.equal((await order(ticket.booking.seats,"pn",7)).status,200);
+  assert.equal((await order(ticket.booking.seats,"bz",3)).status,200);
+  sqlite.prepare("UPDATE orders SET status='pending' WHERE id=?").run(ticket.id);
+  assert.equal((await order(ticket.booking.seats)).status,409);
+  sqlite.prepare("UPDATE orders SET status='failed' WHERE id=?").run(ticket.id);
+  assert.deepEqual((await get()).taken,[]);
+  assert.equal((await order(ticket.booking.seats)).status,200);
+});
+
+test("Le programme remplace le brouillon sans perdre les modifications suivantes du gestionnaire",async()=>{
+  const stub=initialCalendar("bz");
+  stub.films[0].title="Tempête";
+  sqlite.prepare("INSERT INTO schedules (city,revision,programme) VALUES ('bz',2,?)").run(JSON.stringify(stub));
+  try{
+    const calendar=await calendarFor("bz");
+    const archived=calendar.films.find(f=>f.title==="Tempête");
+    assert.deepEqual(archived.shows,[]);
+    assert.equal(calendar.films.flatMap(f=>f.shows).length,19);
+    calendar.films[0].shows[0].time="22:55";
+    const saved=await publish("bz",parseCalendar(calendar));
+    assert.equal(saved.revision,3);
+    assert.deepEqual(await calendarFor("bz"),saved);
+  }finally{sqlite.prepare("DELETE FROM schedules WHERE city='bz'").run()}
 });

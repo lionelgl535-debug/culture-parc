@@ -1,13 +1,13 @@
 import {settings,provider,checkPayment} from "@/db/payments";
 import {calendarFor} from "@/db/programming";
-import { validCity, calculate, sessionId, start, type Mode, type Ticket } from "@/lib/programme";
+import { validCity, validSeats, calculate, sessionId, start, type Mode, type Ticket } from "@/lib/programme";
 import { mobileNumber, operators } from "@/lib/mobile-money";
 import {membership,saveProfile,ProfileError} from "@/db/profiles";
 import {hasReward,fullName} from "@/lib/profile";
 import {paymentReturnUrl,sealBuyer,readBuyer} from "@/lib/receipt";
 import { orders } from "@/db/schema";
 import { getDb } from "@/db";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 
 export const dynamic="force-dynamic";
 const reply=(data:unknown, status=200)=>Response.json(data,{status,headers:{"Cache-Control":"no-store"}});
@@ -20,12 +20,24 @@ async function ownerKey(req:Request){
 }
 type Order=typeof orders.$inferSelect;
 const ticket=(row:Order):Ticket=>({id:row.id,created:row.created,mode:row.mode as Mode,status:row.status as Ticket["status"],booking:JSON.parse(row.booking),total:row.total});
+const inSession=(mode:Mode,session:string)=>sql`mode=${mode} and status in ('pending','paid','test','demo')
+  and json_extract(booking,'$.session')=${session}`;
 export async function GET(req:Request){
   const {mode}=settings();
-  const owner=await ownerKey(req);
-  if(!owner) return reply({mode});
   const db=getDb();
   const params=new URL(req.url).searchParams;
+  if(params.get("seats")==="1"){
+    const city=params.get("city"),film=params.get("film"),index=Number(params.get("show"));
+    if(!validCity(city)||!film||!params.has("show")||!Number.isInteger(index))return error("Séance inconnue.");
+    const calendar=await calendarFor(city);
+    const show=calendar.films.find(f=>f.id===film)?.shows[index];
+    if(!show||Number(params.get("revision"))!==calendar.revision)return error("Programme modifié. Rechargez la page.",409);
+    const session=sessionId(city,film,show);
+    const rows=await db.select({seats:sql<string>`json_extract(booking,'$.seats')`}).from(orders).where(inSession(mode,session));
+    return reply({session,taken:rows.flatMap(r=>JSON.parse(r.seats))});
+  }
+  const owner=await ownerKey(req);
+  if(!owner) return reply({mode});
   if(params.get("profile")==="1")return reply({mode,member:await membership(owner,mode)});
   const id=params.get("id"),offset=Number(params.get("offset")||0);
   if(!Number.isSafeInteger(offset)||offset<0)return error("Page invalide.");
@@ -48,7 +60,7 @@ export async function POST(req:Request){
     const {mode}=settings();
     return reply({mode,member:await membership(owner,mode),existingProfile});
   }
-  const input=body as (Parameters<typeof calculate>[0] & {mode:Mode,id:string,revision?:number,expectedTotal?:number,returnOrigin?:string,network?:string,phoneNumber?:string,buyerData?:string})|null;
+  const input=body as (Parameters<typeof calculate>[0] & {mode:Mode,id:string,seats?:unknown,session?:string,revision?:number,expectedTotal?:number,returnOrigin?:string,network?:string,phoneNumber?:string,buyerData?:string})|null;
   if(!input||!validCity(input.city))return error("Ville invalide.");
   const calendar=await calendarFor(input.city);
   if((input.revision??0)!==calendar.revision)return error("Le programme a changé. Rechargez la page et choisissez à nouveau votre séance.",409);
@@ -58,6 +70,10 @@ export async function POST(req:Request){
   const eligible=selected&&hasReward(member,sessionId(input.city,input.film,selected));
   const quote=calculate(input,calendar.films,!!eligible);
   if(!input||!quote||!(/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(input.id))) return error("Séance ou tarifs invalides.");
+  const session=sessionId(input.city,input.film,quote.booking.show);
+  if(input.session!==session)return error("La séance a changé. Rechargez le programme.",409);
+  if(!validSeats(input.seats,quote.booking.count))return error("Choisissez un fauteuil différent par billet.");
+  const seats=input.seats;
   if(input.mode!==mode) return error("Le mode de paiement a changé. Rechargez la page.",409);
   if((mode!=="demo"||input.expectedTotal!==undefined)&&input.expectedTotal!==quote.total)
     return error("Le montant a changé. Rechargez la page et vérifiez votre commande.",409);
@@ -79,10 +95,21 @@ export async function POST(req:Request){
     }
     buyerData=await sealBuyer({name:fullName(member.profile),phone},key,input.id);
   }
-  const row={owner,reward:eligible?member.rewards+1:null,id:input.id,created:Date.now(),mode,total:quote.total,booking:JSON.stringify({...quote.booking,operator,buyerData}),status:mode==="demo"?"demo":"pending"};
+  const row={owner,reward:eligible?member.rewards+1:null,id:input.id,created:Date.now(),mode,total:quote.total,booking:JSON.stringify({...quote.booking,operator,buyerData,session,seats}),status:mode==="demo"?"demo":"pending"};
   const db=getDb();
-  const inserted=await db.insert(orders).values(row).onConflictDoNothing().returning();
-  if(!inserted.length) return error("Achat déjà enregistré ou réduction en cours. Consultez Mes billets.",409);
+  // One SQLite write statement checks and claims the whole group before starting payment.
+  // Only failed payments release places. The selected columns follow the orders schema.
+  const conflict=sql`exists (select 1 from orders, json_each(booking,'$.seats') as seat
+    where ${inSession(mode,session)} and seat.value in (${sql.join(seats.map(s=>sql`${s}`),sql`,`)}))`;
+  const inserted=await db.insert(orders).select(sql`
+    select ${row.id},${row.owner},${row.mode},${row.status},${row.created},${row.total},${row.booking},${row.reward}
+    where not ${conflict}`).onConflictDoNothing().returning();
+  if(!inserted.length){
+    const previous=await db.select({id:orders.id}).from(orders).where(eq(orders.id,row.id)).get();
+    if(!previous&&await db.select({id:orders.id}).from(orders).where(conflict).limit(1).get())
+      return reply({code:"SEAT_TAKEN",error:"Une place vient d’être prise. Choisissez un autre fauteuil."},409);
+    return error("Achat déjà enregistré ou réduction en cours. Consultez votre historique.",409);
+  }
   if(mode==="demo") return reply({ticket:ticket(row)});
   try{
     const result=await provider("/paymentpage",{

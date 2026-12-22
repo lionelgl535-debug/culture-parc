@@ -32,6 +32,7 @@ function SaleDetail({sale,close}:{sale:Sale,close:()=>void}){
       </dl>
       <h3>{b.count} billet{b.count>1?"s":""}</h3>
       <dl>
+        {b.seats?.length&&<div><dt>Places</dt><dd>{b.seats.join(", ")}</dd></div>}
         {b.qty.map((n,i)=>n>0&&<div key={i}><dt>{n} × {rates[i]}</dt><dd>{format(n*(b.unitPrices?.[i]??price[i]))}</dd></div>)}
         {!!b.discount&&<div><dt>Remise fidélité</dt><dd>− {format(b.discount)}</dd></div>}
         <div><dt>Frais</dt><dd>{format(b.charges?.fees??0)}</dd></div>

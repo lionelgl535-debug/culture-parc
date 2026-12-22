@@ -41,6 +41,8 @@
 .week-table button:focus-visible{outline-offset:-3px}
 .film-band{width:100%;height:calc(var(--band-height) * var(--slots));position:relative;justify-content:flex-end;background:#121215;overflow:hidden;isolation:isolate}
 .band-art{position:absolute;inset:0;display:block;width:100%;height:100%;z-index:-2}
+.band-art.flyer-art{width:66%;overflow:hidden;mask-image:linear-gradient(90deg,#000 93%,transparent)}
+.week-time .vost.three-d{background:#843689}
 .film-band[data-film=avengers]{background:#070f0b}
 .film-band[data-film=avengers] .band-art{width:89%;mask-image:linear-gradient(90deg,#000 83%,transparent)}
 .film-band[data-film=avengers] .band-info{width:33%}

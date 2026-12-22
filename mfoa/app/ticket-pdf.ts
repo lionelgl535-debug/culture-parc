@@ -53,6 +53,7 @@ export async function createReceiptFile(ticket:Ticket,device:string){
   text(longDate(showDate(show))+"  ·  "+show.time.replace(":","h")+"  ·  "+show.version,left+16,189,13,true,gold);
   text(venue.name+"  ·  "+venue.city,left+16,217,12,false,white);
   text(count+" place"+(count>1?"s":""),right-16,217,12,true,white,true);
+  if(booking.seats?.length)text("Fauteuils : "+booking.seats.join(", "),left+10,255,11,true,ink,false,w-2*left-20);
   box(left,262,w-left*2,28,grey);
   label("TARIF",left+10,280);
   text("PRIX UNITAIRE",280,280,9,true,muted,true);
@@ -66,7 +67,7 @@ export async function createReceiptFile(ticket:Ticket,device:string){
     text(format(unit),280,row+20,11,false,ink,true);
     text(String(n),330,row+20,11,false,ink,true);
     amount(unit*n,row+20);
-    row+=32;
+    row+=qty.filter(Boolean).length>3?26:32;
     box(left,row,right-left,1,grey);
   });
   if(booking.discount){
@@ -103,6 +104,7 @@ export async function createReceiptFile(ticket:Ticket,device:string){
     "Film : "+booking.title,
     "Séance : "+showDate(show).split("-").reverse().join("/")+" à "+show.time+" "+show.version,
     "Places : "+count,
+    booking.seats?.length&&"Fauteuils : "+booking.seats.join(", "),
     booking.discount&&"Réduction fidélité : "+format(booking.discount),
     "Total payé : "+format(total).replace(/\s/g," "),
     "Réf. : "+id

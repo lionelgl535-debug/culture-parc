@@ -7,7 +7,19 @@ import {verifyRequest} from "@/lib/bridge";
 
 export async function calendarFor(city:City):Promise<Calendar>{
   const row=await getDb().select().from(schedules).where(eq(schedules.city,city)).get();
-  return row?{...JSON.parse(row.programme),revision:row.revision}:initialCalendar(city);
+  if(!row)return initialCalendar(city);
+  const stored:Calendar={...JSON.parse(row.programme),revision:row.revision};
+  // Replace only the old draft for the published week. Subsequent dashboard edits take priority.
+  const oldWeek=stored.from==="2026-12-15"&&stored.to==="2026-12-20"&&row.revision<=11;
+  const draft=city==="bz"&&row.revision===2&&stored.from==="2026-12-22"&&stored.to==="2026-12-27"&&
+     stored.films.some(f=>f.id==="avengers"&&f.title==="Tempête");
+  if(oldWeek||draft){
+    const next=initialCalendar(city);
+    const archived=stored.films.filter(f=>(draft&&f.title==="Tempête")||!next.films.some(v=>v.id===f.id))
+      .map(f=>({...f,id:f.id==="avengers"?"b564eda1-d040-4e38-8c85-d9e136b009c1":f.id,shows:[]}));
+    return {...next,revision:stored.revision,films:next.films.concat(archived)};
+  }
+  return stored;
 }
 export async function readCalendars(){
   const [bz,pn]=await Promise.all([calendarFor("bz"),calendarFor("pn")]);
