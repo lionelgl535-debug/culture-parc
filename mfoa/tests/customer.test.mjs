@@ -242,7 +242,7 @@ test("Sélection par ville et séance, achat concurrent et libération en cas d�
   const order=(seats,city="bz",show=6)=>ticketApi.POST(new Request("https://cinema.test/api/billets",{method:"POST",
     headers:{"X-Cinema-Key":randomSecret(),"Content-Type":"application/json"},
     body:JSON.stringify({city,film:"avengers",show,session:sessionFor(city,show),seats,qty:[2,0,0,0,0],id:crypto.randomUUID(),mode:"demo"})}));
-  for(const seats of [[],["G6"],["G6","G6"],["N1","H14"],["G0","G9"],["G1","G22"]])assert.equal((await order(seats)).status,400);
+  for(const seats of [[],["G6"],["G6","G6"],["K1","H14"],["A1","L19"],["M21","J21"],["G0","G9"],["G1","G22"]])assert.equal((await order(seats)).status,400);
   const pair=await Promise.all([order(["G6","G7"]),order(["G7","G8"])]);
   assert.deepEqual(pair.map(p=>p.status).sort(),[200,409]);
   assert.equal((await pair.find(p=>p.status===409).json()).code,"SEAT_TAKEN");
@@ -250,11 +250,11 @@ test("Sélection par ville et séance, achat concurrent et libération en cas d�
   const get=async()=>await (await ticketApi.GET(new Request("https://cinema.test/api/billets?seats=1&city=bz&film=avengers&revision=0&show=6"))).json();
   assert.deepEqual(await get(),{session:sessionFor("bz",6),taken:ticket.booking.seats});
   assert.deepEqual((await salesReport({search:ticket.id})).rows[0].booking.seats,ticket.booking.seats);
-  const lastSeats=await order(["I15","M21"],"pn",7);
+  const lastSeats=await order(["I15","J21"],"pn",7);
   assert.equal(lastSeats.status,200);
   const sale=await lastSeats.json();
-  assert.deepEqual((await salesReport({search:sale.ticket.id})).rows[0].booking.seats,["I15","M21"]);
-  assert.equal((await order(["M20","M21"],"pn",7)).status,409);
+  assert.deepEqual((await salesReport({search:sale.ticket.id})).rows[0].booking.seats,["I15","J21"]);
+  assert.equal((await order(["J20","J21"],"pn",7)).status,409);
   assert.equal((await order(ticket.booking.seats,"pn",7)).status,200);
   assert.equal((await order(ticket.booking.seats,"bz",3)).status,200);
   sqlite.prepare("UPDATE orders SET status='pending' WHERE id=?").run(ticket.id);

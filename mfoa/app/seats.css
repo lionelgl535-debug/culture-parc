@@ -59,7 +59,7 @@ dialog:has(.seat-picker) .close{z-index:5;top:max(env(safe-area-inset-top),20px)
 .room-scroll>div{margin:auto;min-width:680px;width:min(930px,100%)}
 .room-scroll strong{display:block;border-top:2px solid #ffffffa8;border-radius:50%;padding:10px;text-align:center;letter-spacing:.22em;font-size:10px}
 .room-scroll>div>div{display:grid;grid-template-columns:repeat(7,1fr) .65fr repeat(9,1fr) .65fr repeat(6,1fr);gap:4px;margin:4px;align-items:center;text-align:center}
-.room-scroll button{padding:5px 0;min-height:28px;height:min(calc(5vh - 6px),44px);font-size:13px;background:#a51126;border-radius:7px;font-weight:bold}
+.room-scroll button{padding:5px 0;min-height:28px;height:min(calc(6.5vh - 8px),44px);font-size:13px;background:#a51126;border-radius:7px;font-weight:bold}
 .room-scroll button:disabled{background:#444}
 .room-scroll button[aria-pressed=true]{background:var(--gold);color:black}
 @media(max-aspect-ratio:6/5){
@@ -91,7 +91,7 @@ dialog:has(.seat-picker) .close{z-index:5;top:max(env(safe-area-inset-top),20px)
  .room-chips{flex-wrap:nowrap;overflow-x:auto;pointer-events:auto;justify-content:flex-start}
  .room-alert{font-size:13px}
  .room-flat{inset:16% 2% 23%}
- .room-scroll button{height:min(calc(4.5vh - 7px),44px)}
+ .room-scroll button{height:min(calc(6vh - 8px),44px)}
 }
 @media(max-height:560px) and (orientation:landscape){
  .room-bar{padding-top:10px;gap:9px}

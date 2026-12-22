@@ -35,7 +35,7 @@ export function createRoom(canvas:HTMLCanvasElement,layer:HTMLDivElement,city:st
         span:Math.max(.37,Math.tan(upper-tilt)*1.28,Math.tan(tilt-lower)*1.46,.68/aspect,Math.min(1.16,(screen.w*.6)/distance)/aspect)};
     }
     const zone=zones[state.zone];
-    if(!zone)return {x:0,y:8.75,z:8.95,yaw:0,tilt:-.464,span:Math.max(.472,.849/aspect)};
+    if(!zone)return {x:0,y:8.75,z:8.95,yaw:0,tilt:-.50,span:Math.max(.472,.849/aspect)};
     const center=(zone.first+zone.last)/2;
     const narrow=aspect<1.2;
     return narrow?
