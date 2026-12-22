@@ -10,7 +10,7 @@ export const places=seatRows.flatMap((row,r)=>seatNumbers.map(n=>({
 })));
 export type Place=typeof places[number];
 export const zones=[
-  {title:"Avant de salle",first:0,last:2},
-  {title:"Centre de salle",first:3,last:5},
-  {title:"Fond de salle",first:6,last:seatRows.length-1}
+  {title:"Avant de salle",first:0,last:3},
+  {title:"Centre de salle",first:4,last:8},
+  {title:"Fond de salle",first:9,last:seatRows.length-1}
 ];

@@ -37,6 +37,9 @@ export function theatre(city:string,refresh:()=>void){
     parts.clear();
   }
   const pi=Math.PI,top=(seatRows.length-1)*rise;
+  const rearEdge=-(seatRows.length-.5)*pitch,landing=1.2;
+  const rearWall=rearEdge-landing,frontWall=screen.z+.3;
+  const roomDepth=frontWall-rearWall,midpoint=(frontWall+rearWall)/2;
   const dark=lit(0x17171b),black=lit(0x08080a),grey=lit(0x504e50),steel=lit(0xa4a1a2),red=lit(0xb71922);
   const wall=cloth(acousticPanel()),tile=cloth(diffuser()),rug=cloth(carpetMap(false)),tread=cloth(carpetMap(true));
   const flare=halo(),marker=flat(0xfff5da);
@@ -50,8 +53,8 @@ export function theatre(city:string,refresh:()=>void){
     g.addColorStop(0,"#625f60");g.addColorStop(1,"#1b191d");c.fillStyle=g;c.fillRect(0,0,1024,512);
   }));
   plane(0,0,4.17,18.8,7.26,stage,0,-pi/2);
-  box(0,-.12,-.8,18.8,.22,17.5,dark);
-  box(0,top-.21,-8.85,18.8,.42,1.36,grey);
+  box(0,-.12,midpoint,18.8,.22,roomDepth,dark);
+  box(0,top-.21,rearEdge-landing/2,18.8,.42,landing,grey);
   const inner=aisleOffset-aisle/2,outer=aisleOffset+aisle/2;
   places.forEach(p=>plane(p.x,p.y+.002,p.z,width,pitch,rug,0,-pi/2));
   for(let i=0;i<seatRows.length;i++){
@@ -89,29 +92,30 @@ export function theatre(city:string,refresh:()=>void){
   function door(x:number,y:number,z:number,angle:number){
     const panel=(u:number,v:number,d:number,w:number,h:number,m:T.Material)=>
       plane(x+Math.cos(angle)*u+Math.sin(angle)*d,y+v,z-Math.sin(angle)*u+Math.cos(angle)*d,w,h,m,angle);
-    panel(0,2.45,.015,2.85,5.75,wash);
+    panel(0,2.45,.015,2.85,Math.min(5.75,2*(8-y-2.45)),wash);
     panel(0,1.16,.025,1.46,2.32,black);panel(0,1.1,.038,1.27,2.2,doorPanel);
     panel(0,.93,.045,1.17,.117,dark);panel(0,.964,.051,1.08,.067,steel);
     panel(0,2.56,.04,.45,.14,sign);
     panel(.94,1.23,.035,.15,.23,red);panel(.94,1.22,.044,.054,.112,steel);
     panel(.94,.64,.048,.18,.48,red);panel(.94,.65,.05,.16,.14,steel);
   }
-  for(let j=-6;j<=6;j++)plane(j*1.5,4,-9.36,1.5,8,wall);
-  door(-aisleOffset,top,-9.36,0);
+  for(let j=-6;j<=6;j++)plane(j*1.5,4,rearWall,1.5,8,wall);
+  door(-aisleOffset,top,rearWall,0);
   const glass=cloth(canvasMap(128,128,c=>{
     const g=c.createLinearGradient(0,0,128,128);
     ["#161924","#474b5f","#171922","#252636"].forEach((v,i)=>g.addColorStop(i/3,v));
     c.fillStyle=g;c.fillRect(0,0,128,128);
   }));
   for(const x of [-.61,.61]){
-    box(x,4.91,-9.28,.95,.81,.19,black);
-    plane(x,4.91,-9.17,.78,.65,glass);
+    box(x,top+2.67,rearWall+.08,.95,.81,.19,black);
+    plane(x,top+2.67,rearWall+.19,.78,.65,glass);
   }
   for(const s of [-1,1]){
     const angle=-s*pi/2;
-    for(let i=0;i<11;i++)plane(s*9.35,4,7.2-i*1.58,1.58,8,wall,angle);
+    const panels=Math.ceil(roomDepth/1.58),panelWidth=roomDepth/panels;
+    for(let i=0;i<panels;i++)plane(s*9.35,4,frontWall-(i+.5)*panelWidth,panelWidth,8,wall,angle);
     door(s*9.35,0,4.45,angle);
-    for(let j=0;j<4;j++){
+    for(let j=0;1.58-2.91*j>rearEdge;j++){
       const z=1.58-2.91*j,y=2.04+.66*j;
       plane(s*9.3,y,z,1.03,1.03,tile,angle);
       box(s*9.16,y+1.43,z-.95,.36,.84,.55,dark);
@@ -120,8 +124,8 @@ export function theatre(city:string,refresh:()=>void){
   }
   batch(scene);
   const bulbs=flat(0xfff2cf);
-  box(0,7.88,-.8,18.9,.1,17.3,black);
-  for(let j=0;j<15;j++){
+  box(0,7.88,midpoint,18.9,.1,roomDepth,black);
+  for(let j=0;6.94-j*1.11>rearWall-.55;j++){
     const z=6.94-j*1.11;
     box(0,7.67,z,18.72,.26,1.015,dark);
     if(j%2===0)for(const x of [-7.52,-4.7,-1.65,1.65,4.7,7.52]){
@@ -140,7 +144,7 @@ export function theatre(city:string,refresh:()=>void){
   }
   box(0,.733,6.82,14.4,.054,.031,red);
   const intro=welcomeScreen(city,refresh),lightbox=cloth(intro.map);
-  plane(0,3.85,6.09,11.36,6.825,lightbox,pi);
+  plane(0,screen.y,screen.z,screen.w,screen.h,lightbox,pi);
   batch(proscenium);
   const video=document.createElement("video");
   video.muted=true;video.loop=true;video.playsInline=true;video.preload="none";video.src="/bandeaux/projection.mp4";

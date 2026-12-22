@@ -121,7 +121,7 @@ export default function SeatPicker({film,city,when,amount,count,seats,setSeats,q
       {(failure||notice)&&<p className="room-alert" role="alert">{failure||notice} {failure&&<button onClick={()=>retry(attempt+1)}>Réessayer</button>}</p>}
       <div className="room-info">
         <h3 aria-live="polite">{heading}</h3>
-        <p>{!taken||(!ready&&!flat)?"Préparation de la salle…":aisleView?"Faites glisser pour regarder autour de vous":current?"Fauteuil sélectionné · Tarif hors frais":flat?"Choisissez vos fauteuils":band?"Rangs "+seatRows[band.first]+" à "+seatRows[band.last]+" · Choisissez un fauteuil":"Plan simulé · "+places.length+" fauteuils · Choisissez une zone"}</p>
+        <p>{!taken||(!ready&&!flat)?"Préparation de la salle…":aisleView?"Faites glisser pour regarder autour de vous":current?"Fauteuil sélectionné · Tarif hors frais":flat?"Choisissez vos fauteuils":band?"Rangs "+seatRows[band.first]+" à "+seatRows[band.last]+" · Choisissez un fauteuil":seatRows.length+" rangées · "+places.length+" fauteuils · Choisissez une zone"}</p>
         <button onClick={goBack}><ArrowLeft/>{flat&&!unsupported?"Salle 3D":aisleView?"Retour au plan":current?"Retour aux rangées":band&&!flat?"Plan de la salle":"Modifier les billets"}</button>
       </div>
       <div className="room-middle">

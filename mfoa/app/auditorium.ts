@@ -35,12 +35,12 @@ export function createRoom(canvas:HTMLCanvasElement,layer:HTMLDivElement,city:st
         span:Math.max(.37,Math.tan(upper-tilt)*1.28,Math.tan(tilt-lower)*1.46,.68/aspect,Math.min(1.16,(screen.w*.6)/distance)/aspect)};
     }
     const zone=zones[state.zone];
-    if(!zone)return {x:0,y:8.75,z:8.95,yaw:0,tilt:-.525,span:Math.max(.465,.849/aspect)};
+    if(!zone)return {x:0,y:8.75,z:8.95,yaw:0,tilt:-.464,span:Math.max(.472,.849/aspect)};
     const center=(zone.first+zone.last)/2;
     const narrow=aspect<1.2;
     return narrow?
-      {x:-1.55+slide,y:5.95+rise*center,z:4.88-center*pitch,yaw:-.30,tilt:-.793,span:.49/aspect}:
-      {x:-4.65,y:8.12+rise*center,z:10.52-center*pitch,yaw:-.39,tilt:-.575,span:Math.max(.435,.807/aspect)};
+      {x:-.95+slide,y:6.7+rise*center,z:5.65-center*pitch,yaw:-.16,tilt:-.793,span:.50/aspect}:
+      {x:-3.35,y:8.4+rise*center,z:10.85-center*pitch,yaw:-.28,tilt:-.575,span:Math.max(.47,.846/aspect)};
   }
   let pose=destination();
   function move(fly:boolean,previousSeat=""){
@@ -56,7 +56,7 @@ export function createRoom(canvas:HTMLCanvasElement,layer:HTMLDivElement,city:st
     repaint();
   }
   function repaint(){
-    const band=hover.startsWith("zone")?Number(hover.slice(4)):-1;
+    const band=hover.startsWith("zone")?Number(hover.slice(4)):state.seat?-1:state.zone;
     room.paint(state.taken,state.selection,band,hover);
     invalidate();
   }

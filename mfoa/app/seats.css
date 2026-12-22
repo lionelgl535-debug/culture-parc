@@ -53,13 +53,13 @@ dialog:has(.seat-picker) .close{z-index:5;top:max(env(safe-area-inset-top),20px)
 .room-scroll b{position:sticky;left:0;background:#070609;z-index:1}
 @media(max-width:750px){.flat .block-tools{display:flex;gap:6px}}
 .flat .room-stage{display:none}
-.room-flat{position:absolute;inset:13% 4% 23%;display:grid;align-content:center;overflow:auto}
+.room-flat{position:absolute;inset:12% 4% 21%;display:grid;align-content:safe center;overflow:auto}
 .room-flat p{margin:0 auto 8px;text-align:center;font-size:13px;color:#ddd}
-.room-scroll{overflow:auto}
+.room-scroll{overflow:auto;min-height:0}
 .room-scroll>div{margin:auto;min-width:680px;width:min(930px,100%)}
 .room-scroll strong{display:block;border-top:2px solid #ffffffa8;border-radius:50%;padding:10px;text-align:center;letter-spacing:.22em;font-size:10px}
 .room-scroll>div>div{display:grid;grid-template-columns:repeat(7,1fr) .65fr repeat(9,1fr) .65fr repeat(6,1fr);gap:4px;margin:4px;align-items:center;text-align:center}
-.room-scroll button{padding:5px 0;min-height:28px;height:min(4.2vh,44px);font-size:13px;background:#a51126;border-radius:7px;font-weight:bold}
+.room-scroll button{padding:5px 0;min-height:28px;height:min(calc(5vh - 6px),44px);font-size:13px;background:#a51126;border-radius:7px;font-weight:bold}
 .room-scroll button:disabled{background:#444}
 .room-scroll button[aria-pressed=true]{background:var(--gold);color:black}
 @media(max-aspect-ratio:6/5){
@@ -90,7 +90,8 @@ dialog:has(.seat-picker) .close{z-index:5;top:max(env(safe-area-inset-top),20px)
  .room-middle small{display:none}
  .room-chips{flex-wrap:nowrap;overflow-x:auto;pointer-events:auto;justify-content:flex-start}
  .room-alert{font-size:13px}
- .room-flat{inset:18% 2% 26%}
+ .room-flat{inset:16% 2% 23%}
+ .room-scroll button{height:min(calc(4.5vh - 7px),44px)}
 }
 @media(max-height:560px) and (orientation:landscape){
  .room-bar{padding-top:10px;gap:9px}
