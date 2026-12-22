@@ -97,7 +97,7 @@ export function theatre(city:string,refresh:()=>void){
     panel(.94,.64,.048,.18,.48,red);panel(.94,.65,.05,.16,.14,steel);
   }
   for(let j=-6;j<=6;j++)plane(j*1.5,4,-9.36,1.5,8,wall);
-  for(const s of [-1,1])door(s*aisleOffset,top,-9.36,0);
+  door(-aisleOffset,top,-9.36,0);
   const glass=cloth(canvasMap(128,128,c=>{
     const g=c.createLinearGradient(0,0,128,128);
     ["#161924","#474b5f","#171922","#252636"].forEach((v,i)=>g.addColorStop(i/3,v));
